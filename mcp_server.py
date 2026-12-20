@@ -43,7 +43,54 @@ def _web():
     return _browser
 
 
+# ----------------------------------------------------------------------------- hot reload
+# When gui_core.py / web_core.py / flows.py change on disk, they are reloaded before the next call, so new
+# steps and fixes work without restarting Claude Code / Codex. The open Chrome and its logins are kept.
+_BASE = Path(__file__).resolve().parent
+_MODS = ("gui_core", "web_core", "flows")      # reload order: dependencies first
+_mtimes: dict[str, int] = {}
+_active = 0                                    # calls running now; never reload under a running call
+
+
+def _stamp() -> dict[str, int]:
+    out = {}
+    for m in _MODS:
+        try:
+            out[m] = (_BASE / f"{m}.py").stat().st_mtime_ns
+        except OSError:
+            pass
+    return out
+
+
+def _maybe_reload() -> None:
+    global _mtimes
+    now = _stamp()
+    if not _mtimes:
+        _mtimes = now
+        return
+    if now == _mtimes or _active:
+        return
+    import importlib
+    try:
+        for m in _MODS:                        # reload all loaded ones: names imported "from" a module go stale
+            if m in sys.modules:
+                importlib.reload(sys.modules[m])
+        if _browser is not None and "web_core" in sys.modules:
+            _browser.__class__ = sys.modules["web_core"].Browser   # same Chrome, new code
+        changed = [m for m in _MODS if now.get(m) != _mtimes.get(m)]
+        print(f"[ai-hands] reloaded after change in: {', '.join(changed)}", file=sys.stderr, flush=True)
+        _mtimes = now
+    except Exception as e:   # e.g. a syntax error while the file is being edited: keep running, retry next call
+        print(f"[ai-hands] reload failed, retrying on the next call: {type(e).__name__}: {e}",
+              file=sys.stderr, flush=True)
+
+
 async def _call(fn, *args, _executor=None, **kwargs) -> Any:
+    global _active
+    _maybe_reload()
+    mod = getattr(fn, "__module__", None)
+    if mod in _MODS and hasattr(fn, "__name__") and mod in sys.modules:
+        fn = getattr(sys.modules[mod], fn.__name__, fn)    # module function bound before a reload
     import gui_core as g
 
     def job():
@@ -56,7 +103,11 @@ async def _call(fn, *args, _executor=None, **kwargs) -> Any:
         except Exception as e:  # keep the server alive
             return {"ok": False, "error": type(e).__name__, "message": str(e)}
 
-    return await asyncio.get_running_loop().run_in_executor(_executor or EXEC, job)
+    _active += 1
+    try:
+        return await asyncio.get_running_loop().run_in_executor(_executor or EXEC, job)
+    finally:
+        _active -= 1
 
 
 def _j(obj: Any) -> str:
@@ -184,9 +235,25 @@ async def web_run(steps: list[dict], dry_run: bool = False, stop_on_error: bool 
     {"key": "ctrl+a"} | {"scroll": "down"} | {"read": null} -> page main text | {"read": "結果", "role": "region"}
     {"tab": "new"|0} | {"back": true} | {"wait": 0.5} | {"wait_for": {"text": "完了"}, "timeout": 10}
     {"wait_for_user": "ブラウザでログインしてください", "until": {"url_contains": "/home"}, "timeout": 300}
+    {"shot": "check/a.png", "of": "プレビュー"} | {"repeat": {"from": 0, "to": 19.5, "step": 0.5}, "as": "t", "steps": [...]}
+    {"media": "seek"|"play"|"pause"|"rate"|"state", "value": 12.5} | {"upload": "C:/x.mp4", "into": "ファイル"}
+    {"download": "folder/", "click": "CSV"} | {"table": "金額"} -> rows | {"dialog": "accept"|"dismiss"}
+    {"eval": "() => ..."} only if the user turned it on. Newest full list: steps_help (may have more than this).
     Any step may add "expect": {"url_contains"|"title_contains"|"text"|"no_text"|"element"|"no_element": "...",
     or "value": "...", "of": "<field>"}, "timeout" (s), "optional": true."""
     return _j(await _call(lambda: _web().run(steps, dry_run, True, stop_on_error), _executor=WEB_EXEC))
+
+
+@mcp.tool()
+async def steps_help() -> str:
+    """The current, complete list of desktop and web step forms. ai-hands reloads its code when it changes,
+    so this can list steps newer than the tool descriptions you were given at startup."""
+    def f():
+        import gui_core as g
+        import web_core
+        return {"ok": True, "help": g.STEP_HELP + "\n" + web_core.WEB_STEP_HELP}
+    r = await _call(f)
+    return r["help"] if r.get("ok") else _j(r)
 
 
 @mcp.tool()

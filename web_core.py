@@ -82,7 +82,7 @@ class Browser:
         except Exception:
             PROFILE_DIR.mkdir(parents=True, exist_ok=True)
             try:
-                headless = bool(g.CFG.get("web_headless", False))
+                headless = bool(g.env("WEB_HEADLESS") or g.CFG.get("web_headless", False))
                 # Headless has no window to size the page by, so give it a real viewport (vision needs pixels).
                 vw, vh = g.CFG.get("web_viewport") or (1366, 900)
                 size = {"no_viewport": True} if not headless else {"viewport": {"width": vw, "height": vh}}
@@ -547,7 +547,11 @@ class Browser:
 
     def _table(self, st, page, to):
         """{"table": <text in/near the table>|null, "role"/"css"} -> rows as lists of cell texts."""
-        loc = self._target(st, "table", to, purpose="read") or page.locator("table").first
+        loc = self._target(st, "table", to, purpose="read")
+        if loc is None:
+            if not page.locator("table, [role=table], [role=grid]").count():
+                raise GuiError("not_found", "no table on the page")
+            loc = page.locator("table, [role=table], [role=grid]").first
         rows = loc.evaluate("""e => {
           const t = e.closest('table') || (e.tagName === 'TABLE' ? e : e.querySelector('table'));
           if (t) return [...t.rows].map(r => [...r.cells].map(c => c.innerText.trim()));
