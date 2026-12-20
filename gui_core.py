@@ -54,7 +54,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "allowed_windows": [],          # empty = any window; else title substrings / "exe:name.exe"
     "vlm_provider": "claude",       # "claude" = Claude Code CLI on your plan (no API key) | "gemini" = API key
     "claude_model": "haiku",        # model alias passed to `claude -p --model`
-    "vlm_model": "gemini-2.5-flash",
+    "vlm_model": "gemini-3.5-flash-lite",
     "vlm_max_side": 1024,
     "max_nodes": 4000,
     "max_depth": 25,

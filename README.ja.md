@@ -119,7 +119,7 @@ Windows PowerShell 5.1 では、手順は UTF-8 のファイルで渡してく�
 ```json
 {"allowed_windows": ["電卓", "exe:notepad.exe"],
  "vlm_provider": "claude", "claude_model": "haiku",
- "vlm_model": "gemini-2.5-flash", "vault_dir": null, "web_headless": false}
+ "vlm_model": "gemini-3.5-flash-lite", "vault_dir": null, "web_headless": false}
 ```
 - `allowed_windows`：書くと、それ以外の窓は操作しない
 - `vlm_provider`：`claude`（標準）か `gemini`。Gemini のキーは環境変数 `GEMINI_API_KEY`、または

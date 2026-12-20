@@ -135,7 +135,7 @@ From Windows PowerShell 5.1, pass steps as a UTF-8 file (it strips quotes from i
 ```json
 {"allowed_windows": ["電卓", "exe:notepad.exe"],
  "vlm_provider": "claude", "claude_model": "haiku",
- "vlm_model": "gemini-2.5-flash", "vault_dir": null, "web_headless": false}
+ "vlm_model": "gemini-3.5-flash-lite", "vault_dir": null, "web_headless": false}
 ```
 - `allowed_windows`: if set, desktop steps refuse other windows.
 - `vlm_provider`: `claude` (default, via `claude -p`) or `gemini` (key from `GEMINI_API_KEY`, or from a
