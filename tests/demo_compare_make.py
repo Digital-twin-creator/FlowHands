@@ -1,8 +1,8 @@
-"""Build docs/demo.mp4 / docs/demo.gif: the two runs of tests/demo_compare.py side by side.
+"""Build docs/demo.mp4 / docs/demo.gif: the two runs of tests/demo_compare.py side by side,
+then (optional) short use-case scenes recorded by tests/demo_scenes.py, at real speed.
 
-  python tests/demo_compare_make.py <cmp_dir> <out_dir>
-Each side shows its recorded page, a running timer (real seconds) and the saved frames as they appeared.
-Playback is sped up (shown on screen); the timers always show the real elapsed time.
+  python tests/demo_compare_make.py <cmp_dir> <out_dir> [<scenes_dir>]
+Comparison playback is sped up (shown on screen); the timers always show the real elapsed time.
 """
 import bisect
 import json
@@ -11,29 +11,33 @@ import subprocess
 import sys
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 src, dst = Path(sys.argv[1]), Path(sys.argv[2])
+scn = Path(sys.argv[3]) if len(sys.argv) > 3 else None
 W, H, FPS = 1600, 900, 10
 FONT_B = "C:/Windows/Fonts/BIZ-UDGothicB.ttc"
 FONT_R = "C:/Windows/Fonts/BIZ-UDGothicR.ttc"
 NAVY, WHITE, GRAY, INK, GREEN, ORANGE = (31, 59, 87), (255, 255, 255), (200, 210, 222), (29, 39, 51), (47, 125, 79), (190, 95, 30)
+BG = (234, 238, 243)
 work = dst / "_cmp_work"
 shutil.rmtree(work, ignore_errors=True)
 work.mkdir(parents=True)
+_fonts = {}
 
 
 def font(size, bold=True):
-    return ImageFont.truetype(FONT_B if bold else FONT_R, size)
+    if (size, bold) not in _fonts:
+        _fonts[(size, bold)] = ImageFont.truetype(FONT_B if bold else FONT_R, size)
+    return _fonts[(size, bold)]
 
 
 def load(side):
     run = json.loads((src / side / "run.json").read_text(encoding="utf-8"))
     frames = json.loads((src / side / "screen" / "frames.json").read_text())
     ts = [f[1] - run["t0"] for f in frames]
-    shots = [(name, t) for name, t in run["shots"]]
-    return {"run": run, "frames": frames, "ts": ts, "shots": shots, "end": run["seconds"],
-            "thumbs": {}}
+    return {"run": run, "frames": frames, "ts": ts, "shots": [(n, t) for n, t in run["shots"]],
+            "end": run["seconds"], "thumbs": {}}
 
 
 L, R = load("left"), load("right")
@@ -41,6 +45,7 @@ PROMPT = R["run"]["prompt"]
 MODEL = {"opus": "Claude Opus", "sonnet": "Claude Sonnet", "haiku": "Claude Haiku"}.get(R["run"]["model"], R["run"]["model"])
 assert R["run"]["model"] == L["run"]["model"], "the two runs must use the same model"
 assert PROMPT == L["run"]["prompt"], "the two runs must use the same prompt"
+SHORT = PROMPT.replace("http://127.0.0.1:8765/", "").split("呼び出しが多くなっても")[0].strip()
 
 
 def thumb(S, side, name):
@@ -61,87 +66,142 @@ def wrap(d, text, f, width):
 
 
 def pane(im, d, x0, S, side, t, title, color):
-    d.rectangle([x0 + 10, 96, x0 + 790, H - 12], fill=WHITE)
-    d.text((x0 + 26, 106), title, font=font(26), fill=color)
+    d.rectangle([x0 + 10, 122, x0 + 790, H - 10], fill=WHITE)
+    d.text((x0 + 26, 130), title, font=font(32), fill=color)
     done = t >= S["end"]
     shown = sum(1 for _, st in S["shots"] if st <= t)
     tt = min(t, S["end"])
-    d.text((x0 + 26, 146), f"経過 {tt:6.1f} 秒", font=font(34), fill=INK)
-    d.text((x0 + 300, 154), f"保存 {shown:2d} / 40 枚", font=font(26, False), fill=INK)
+    d.text((x0 + 26, 176), f"経過 {tt:5.1f} 秒", font=font(44), fill=INK)
+    d.text((x0 + 370, 186), f"保存 {shown:2d}/40 枚", font=font(32), fill=INK)
     if done:
-        d.rounded_rectangle([x0 + 560, 146, x0 + 770, 190], 8, fill=color)
-        d.text((x0 + 590, 152), "完了", font=font(28), fill=WHITE)
+        d.rounded_rectangle([x0 + 650, 174, x0 + 776, 228], 8, fill=color)
+        d.text((x0 + 675, 180), "完了", font=font(38), fill=WHITE)
     i = max(0, bisect.bisect_right(S["ts"], t) - 1)
-    fr = Image.open(src / side / "screen" / S["frames"][i][0]).convert("RGB").crop((0, 0, 720, 450)).resize((760, 475))
-    im.paste(fr, (x0 + 20, 202))
-    gx, gy = x0 + 24, 690
+    fr = Image.open(src / side / "screen" / S["frames"][i][0]).convert("RGB").crop((0, 0, 720, 450)).resize((704, 440))
+    im.paste(fr, (x0 + 48, 240))
+    gx, gy = x0 + 24, 696
     for k, (name, st) in enumerate(S["shots"][:40]):
         if st > t:
             break
-        im.paste(thumb(S, side, name), (gx + (k % 10) * 76, gy + (k // 10) * 47))
-    return done
+        im.paste(thumb(S, side, name), (gx + (k % 10) * 76, gy + (k // 10) * 48))
 
 
-def caption_frame(t, speed):
-    im = Image.new("RGB", (W, H), (234, 238, 243))
+def compare_frame(t, speed):
+    im = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
-    d.rectangle([0, 0, W, 86], fill=NAVY)
-    d.text((24, 12), f"依頼（左右とも同じ文・同じ AI：{MODEL}）", font=font(20, False), fill=GRAY)
-    lines = wrap(d, "「" + PROMPT.replace("http://127.0.0.1:8765/", "") + "」", font(22), W - 260)
-    for n, ln in enumerate(lines[:2]):
-        d.text((24, 38 + n * 24), ln, font=font(22), fill=WHITE)
-    d.rounded_rectangle([W - 210, 22, W - 24, 66], 10, fill=(70, 100, 130))
-    d.text((W - 190, 28), f"×{speed} 早送り", font=font(26), fill=WHITE)
-    pane(im, d, 0, L, "left", t, "1回の呼び出しで1手ずつ（普通の操作の形）", ORANGE)
+    d.rectangle([0, 0, W, 114], fill=NAVY)
+    d.text((24, 8), f"依頼（左右とも同じ文・同じ AI：{MODEL}）", font=font(24, False), fill=GRAY)
+    for n, ln in enumerate(wrap(d, "「" + SHORT + "」", font(30), W - 300)[:2]):
+        d.text((24, 42 + n * 36), ln, font=font(30), fill=WHITE)
+    d.rounded_rectangle([W - 250, 30, W - 24, 84], 10, fill=(70, 100, 130))
+    d.text((W - 230, 37), f"×{speed} 早送り", font=font(34), fill=WHITE)
+    pane(im, d, 0, L, "left", t, "1回の呼び出しで1手ずつ", ORANGE)
     pane(im, d, 800, R, "right", t, "ai-hands：まとめて実行", GREEN)
     return im
+
+
+def add(items, im, secs):
+    p = work / f"i{len(items):05d}.png"
+    im.save(p)
+    items.append((p, secs))
 
 
 def card(lines, secs, items):
     im = Image.new("RGB", (W, H), NAVY)
     d = ImageDraw.Draw(im)
-    y = (H - sum(s + 24 for _, s, _ in lines)) // 2
+    y = (H - sum(s + 28 for _, s, _ in lines)) // 2
     for text, size, color in lines:
         f = font(size)
         d.text(((W - d.textlength(text, font=f)) / 2, y), text, font=f, fill=color)
-        y += size + 24
-    p = work / f"c{len(items):05d}.png"
-    im.save(p)
-    items.append((p, secs))
+        y += size + 28
+    add(items, im, secs)
+
+
+def scene_frame(sc, k, total, page, elapsed, done):
+    im = Image.new("RGB", (W, H), BG)
+    d = ImageDraw.Draw(im)
+    d.rectangle([0, 0, W, 132], fill=NAVY)
+    d.text((28, 14), f"使い方 {k}/{total}　{sc['title']}", font=font(46), fill=WHITE)
+    d.text((28, 76), sc["what"], font=font(32, False), fill=GRAY)
+    d.text((W - 360, 20), "実際の速さ", font=font(30), fill=GRAY)
+    d.text((W - 360, 60), f"{elapsed:5.2f} 秒", font=font(52), fill=WHITE)
+    pw, ph = page.size
+    sc_ = min(1500 / pw, 600 / ph)
+    pg = page.resize((int(pw * sc_), int(ph * sc_)), Image.LANCZOS)
+    d.rectangle([(W - pg.width) // 2 - 6, 144, (W + pg.width) // 2 + 6, 156 + pg.height], fill=WHITE)
+    im.paste(pg, ((W - pg.width) // 2, 150))
+    if done:
+        msg = f"{sc['steps']} 手を {sc['ms'] / 1000:.2f} 秒で完了"
+        f = font(48)
+        w = d.textlength(msg, font=f)
+        d.rounded_rectangle([(W - w) / 2 - 30, 776, (W + w) / 2 + 30, 856], 14, fill=GREEN)
+        d.text(((W - w) / 2, 788), msg, font=f, fill=WHITE)
+    return im
+
+
+def scenes(items):
+    data = json.loads((scn / "scenes.json").read_text(encoding="utf-8"))
+    card([("ほかの使い方", 64, WHITE), ("どれも実際の速さ（早送りなし）・架空のページ", 38, GRAY),
+          ("AI が書いた手順、または保存した手順を、1回で実行するところ", 34, GRAY),
+          ("（AI が手順を考える時間は含みません）", 30, GRAY)], 4.0, items)
+    for k, sc in enumerate(data, 1):
+        frames = json.loads((scn / sc["key"] / "frames.json").read_text())
+        imgs = [(Image.open(scn / sc["key"] / n).convert("RGB"), ts) for n, ts in frames]
+        box = None                           # crop to where the page has content (all frames), 16:10-ish
+        for im_, _ in imgs:
+            bg = Image.new("RGB", im_.size, im_.getpixel((im_.width - 2, im_.height - 2)))
+            b = ImageChops.difference(im_, bg).convert("L").point(lambda v: 255 if v > 12 else 0).getbbox()
+            if b:
+                box = b if box is None else (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+        x0, y0, x1, y1 = box or (0, 0, imgs[0][0].width, imgs[0][0].height)
+        x0, y0 = max(0, x0 - 16), max(0, y0 - 16)
+        x1, y1 = min(imgs[0][0].width, x1 + 16), min(imgs[0][0].height, y1 + 16)
+        imgs = [(im_.crop((x0, y0, x1, y1)), ts) for im_, ts in imgs]
+        stamps = [ts for _, ts in imgs]
+
+        def page_at(wall):
+            return imgs[max(0, bisect.bisect_right(stamps, wall) - 1)][0]
+        add(items, scene_frame(sc, k, len(data), page_at(sc["t0"] - 0.05), 0.0, False), 1.2)
+        dur = sc["t1"] - sc["t0"]
+        t = 0.0
+        while t < dur:                       # real time, 30 fps
+            add(items, scene_frame(sc, k, len(data), page_at(sc["t0"] + t), t, False), 1 / 30)
+            t += 1 / 30
+        add(items, scene_frame(sc, k, len(data), page_at(sc["t1"] + 0.3), dur, True), 2.6)
 
 
 items = []
-card([("ai-hands", 80, WHITE), ("同じ依頼を、同じ AI に、2つのやり方でやらせました", 36, WHITE),
-      (f"AI はどちらも {MODEL}。左は ai-hands を「1回の呼び出しで1手まで」に制限、右はそのまま", 26, GRAY),
-      ("時間はどちらも実測。映像は合成、ページは架空です", 24, GRAY)], 4.0, items)
+card([("ai-hands", 96, WHITE), ("同じ依頼を、同じ AI に、2つのやり方で", 48, WHITE),
+      (f"AI はどちらも {MODEL}。左は「1回の呼び出しで1手まで」に制限", 34, GRAY),
+      ("時間は「依頼してから、完了の返事が来るまで」の実測", 34, GRAY),
+      ("映像は合成、ページは架空です", 30, GRAY)], 5.0, items)
 
-# timeline: real seconds -> video seconds. Slow while the right side works, faster afterwards.
+# timeline: real seconds -> video seconds. Slower while the right side works, faster afterwards.
 end = max(L["end"], R["end"]) + 2
 phase1 = R["end"] + 2
 sp1, sp2 = 4, max(4, int(round((end - phase1) / 25 / 4)) * 4 or 4)   # left remainder in about 25 s
-t, k = 0.0, 0
+t = 0.0
 while t <= end:
     speed = sp1 if t < phase1 else sp2
-    p = work / f"f{k:05d}.png"
-    caption_frame(t, speed).save(p)
-    items.append((p, 1 / FPS))
+    add(items, compare_frame(t, speed), 1 / FPS)
     t += speed / FPS
-    k += 1
 items[-1] = (items[-1][0], 3.0)
 
 lc, rc = L["run"]["tool_calls"], R["run"]["tool_calls"]
-card([("結果（実測）", 44, WHITE),
-      (f"1手ずつ：{L['end']:.0f} 秒・AI の呼び出し {lc} 回", 38, (255, 205, 170)),
-      (f"ai-hands：{R['end']:.0f} 秒・AI の呼び出し {rc} 回", 38, (180, 235, 195)),
-      ("違いは道具だけ。AI が考える回数が減るほど速くなります", 26, GRAY),
-      ("新しい会話からの測定。作業中の長い会話では、1回考える時間がもっと長くなります", 22, GRAY)], 6.0, items)
-card([("ai-hands", 60, WHITE), ("github.com/Digital-twin-creator/ai-hands", 32, WHITE),
-      ("MIT License  ·  Windows  ·  Claude Code / Codex / any MCP client", 22, GRAY)], 3.5, items)
+card([("依頼から完了の返事まで（実測）", 50, WHITE),
+      (f"1手ずつ：{L['end']:.0f} 秒（AI の呼び出し {lc} 回）", 48, (255, 205, 170)),
+      (f"ai-hands：{R['end']:.0f} 秒（AI の呼び出し {rc} 回）", 48, (180, 235, 195)),
+      ("AI が考える回数が減るほど速くなります", 34, GRAY),
+      ("新しい会話で測定。長い作業の途中なら、差はもっと開きます", 30, GRAY)], 6.0, items)
+if scn:
+    scenes(items)
+card([("ai-hands", 80, WHITE), ("github.com/Digital-twin-creator/ai-hands", 40, WHITE),
+      ("MIT License  ·  Windows  ·  Claude Code / Codex / any MCP client", 30, GRAY)], 4.0, items)
 
 lst = work / "list.txt"
 with lst.open("w", encoding="utf-8") as f:
     for p, s in items:
-        f.write(f"file '{p.as_posix()}'\nduration {s:.3f}\n")
+        f.write(f"file '{p.as_posix()}'\nduration {s:.4f}\n")
     f.write(f"file '{items[-1][0].as_posix()}'\n")
 dst.mkdir(parents=True, exist_ok=True)
 mp4, gif = dst / "demo.mp4", dst / "demo.gif"

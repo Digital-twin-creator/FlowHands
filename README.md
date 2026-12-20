@@ -2,7 +2,7 @@
 
 [日本語の説明はこちら (README.ja.md)](README.ja.md)
 
-![Demo: the same request to the same model (Claude Opus). One action per call: 188 s, 88 calls. ai-hands: 27 s, 7 calls (measured)](docs/demo.gif)
+![Demo: the same request to the same model (Claude Opus). Request to final reply, one action per call: 188 s, 88 calls. ai-hands: 27 s, 7 calls (measured). Then four short use cases at real speed](docs/demo.gif)
 
 An MCP server and CLI that lets **Claude Code, Codex (GPT) or any MCP client** operate
 Windows desktop apps and web pages **in batches** instead of one click per model turn.

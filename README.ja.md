@@ -2,7 +2,7 @@
 
 [English README](README.md)
 
-![デモ：同じ依頼を同じ AI（Claude Opus）に。1手ずつ：188 秒・呼び出し 88 回、ai-hands：27 秒・呼び出し 7 回（実測）](docs/demo.gif)
+![デモ：同じ依頼を同じ AI（Claude Opus）に。依頼から完了の返事まで、1手ずつ：188 秒・呼び出し 88 回、ai-hands：27 秒・呼び出し 7 回（実測）。続けて4つの使い方を実際の速さで](docs/demo.gif)
 
 Claude Code・Codex（GPT）・そのほかの MCP クライアントから使える、Windows アプリと Web ページの操作ツールです。
 AI に「1クリックごとに考えさせる」のをやめ、**最後までの手順をまとめて渡して、一気に実行**させます。
