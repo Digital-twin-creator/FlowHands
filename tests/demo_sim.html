@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>ai-hands デモ：動画の計測とリアルタイム反映（架空）</title>
+<style>
+  body { font-family: "Yu Gothic UI", "Meiryo", sans-serif; margin: 0; background: #eef1f5; color: #1d2733; }
+  header { background: #1f3b57; color: #fff; padding: 12px 24px; font-size: 19px; }
+  header small { opacity: .75; margin-left: 10px; font-size: 13px; }
+  main { display: grid; grid-template-columns: 660px 1fr; gap: 18px; padding: 18px 24px; }
+  section { background: #fff; border-radius: 10px; padding: 14px 16px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  h2 { font-size: 15px; margin: 0 0 10px; color: #1f3b57; }
+  video { width: 640px; height: 360px; display: block; border-radius: 6px; background: #000; }
+  .ctl { display: flex; gap: 10px; align-items: center; margin-top: 10px; font-size: 14px; }
+  .ctl input { width: 80px; font-size: 15px; padding: 5px 7px; border: 1px solid #c5ced8; border-radius: 6px; }
+  button { font-size: 14px; padding: 7px 16px; border: 0; border-radius: 6px; background: #2f6fa8; color: #fff; cursor: pointer; }
+  .meas { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #f2f5f8; font-size: 15px;
+          font-variant-numeric: tabular-nums; }
+  canvas#anim { width: 100%; height: 200px; background: #10202f; border-radius: 8px; display: block; }
+  .sync { margin-top: 10px; padding: 10px 12px; border-radius: 8px; background: #f2f5f8; font-size: 15px; }
+  .sync.ok { background: #e3f4e8; color: #1f6b3a; font-weight: bold; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; margin-top: 10px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid #e3e8ee; padding: 5px 6px; text-align: right; }
+  th:first-child, td:first-child { text-align: left; }
+</style></head>
+<body>
+<header>動画の計測 → 別のアニメーションへリアルタイム反映 <small>ai-hands デモ用の架空システム（映像は合成）</small></header>
+<main>
+  <section>
+    <h2>A：動画の取り込みと計測</h2>
+    <video id="v" muted playsinline preload="auto"></video>
+    <div class="ctl">
+      <button id="load">動画を取り込む</button>
+      <label for="start">開始時刻（秒）</label><input id="start" type="text" value="0">
+      <button id="seek">移動</button><button id="play">再生</button><button id="stop">停止</button>
+    </div>
+    <div class="meas" id="meas" role="status" aria-label="計測値">計測値：まだありません</div>
+  </section>
+  <section>
+    <h2>B：反映先のアニメーション</h2>
+    <canvas id="anim" width="560" height="200"></canvas>
+    <div class="sync" id="sync" role="status" aria-label="反映の状態">反映の状態：待機中</div>
+    <table aria-label="シミュレーションの記録"><thead><tr><th>回</th><th>開始</th><th>停止時刻</th><th>位置</th><th>速さ</th></tr></thead>
+      <tbody id="log"></tbody></table>
+  </section>
+</main>
+<script>
+const v = document.getElementById('v'), meas = document.getElementById('meas');
+const X0 = 40, X1 = 600;                       // track ends in the video (pixels) = 0 m and 100 m
+const work = document.createElement('canvas'); work.width = 640; work.height = 360;
+const wx = work.getContext('2d', { willReadFrequently: true });
+const ch = new BroadcastChannel('aihands-sim');
+let last = null, runNo = 0, runStart = 0, hist = [];
+
+function measure() {                           // find the red dot in the current video frame
+  wx.drawImage(v, 0, 0, 640, 360);
+  const d = wx.getImageData(0, 150, 640, 100).data;
+  let sx = 0, n = 0;
+  for (let i = 0; i < d.length; i += 4) {
+    if (d[i] > 180 && d[i + 1] < 100 && d[i + 2] < 100) { sx += (i / 4) % 640; n++; }
+  }
+  if (!n) return null;
+  const m = Math.max(0, Math.min(100, (sx / n - X0) / (X1 - X0) * 100));
+  const t = v.currentTime;
+  // speed over the last ~0.4 s of samples (video frames repeat between screen refreshes)
+  hist = hist.filter(h => h.t <= t && t - h.t < 1.0); hist.push({ t, m });
+  const old = hist.find(h => t - h.t >= 0.4);
+  const speed = old ? (m - old.m) / (t - old.t) : (last ? last.speed : 0);
+  return { t, m, speed: Math.max(0, speed) };
+}
+function publish() {
+  const r = measure(); if (!r) return;
+  last = r;
+  meas.textContent = `計測値：時刻 ${r.t.toFixed(2)} 秒 ／ 位置 ${r.m.toFixed(1)} m ／ 速さ ${r.speed.toFixed(1)} m/s`;
+  ch.postMessage(r); onData(r);               // B listens on the channel (same handler used here)
+}
+document.getElementById('load').onclick = async () => {   // read the whole file, then play it from memory
+  meas.textContent = '計測値：動画を取り込み中…';
+  const blob = await (await fetch('assets/sim_run.webm')).blob();
+  v.src = URL.createObjectURL(blob);
+  v.addEventListener('loadeddata', () => { meas.textContent = `計測値：取り込み完了（${v.duration.toFixed(1)} 秒の動画）`; }, { once: true });
+};
+function loop() { if (!v.paused && !v.ended) { publish(); requestAnimationFrame(loop); } }
+document.getElementById('seek').onclick = () => {
+  runStart = parseFloat(document.getElementById('start').value) || 0;
+  last = null; hist = []; v.pause(); v.currentTime = runStart;
+};
+v.addEventListener('seeked', () => { publish(); });
+document.getElementById('play').onclick = () => { v.play(); requestAnimationFrame(loop); };
+document.getElementById('stop').onclick = () => {
+  v.pause(); publish();
+  runNo++;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `<td>${runNo}回目</td><td>${runStart.toFixed(1)} 秒</td><td>${last.t.toFixed(2)} 秒</td><td>${last.m.toFixed(1)} m</td><td>${last.speed.toFixed(1)} m/s</td>`;
+  document.getElementById('log').appendChild(tr);
+};
+
+// ---- B: the other animation, driven only by received data
+const a = document.getElementById('anim'), ax = a.getContext('2d'), sync = document.getElementById('sync');
+let target = 0, shown = 0, received = 0, drawn = '';
+function onData(r) { target = r.m; received++; }
+function draw() {
+  shown += (target - shown) * 0.35;
+  if (Math.abs(target - shown) < 0.005) shown = target;
+  const key = `${shown.toFixed(2)}|${received}|${v.paused}`;
+  if (key === drawn) { requestAnimationFrame(draw); return; }   // nothing changed: do not repaint
+  drawn = key;
+  ax.clearRect(0, 0, a.width, a.height);
+  ax.strokeStyle = '#3d5a73'; ax.lineWidth = 2;
+  for (let m = 0; m <= 100; m += 10) { const x = 30 + 500 * m / 100; ax.beginPath(); ax.moveTo(x, 40); ax.lineTo(x, 160); ax.stroke();
+    ax.fillStyle = '#8fa9bf'; ax.font = '12px Meiryo'; ax.fillText(m + 'm', x - 10, 178); }
+  const x = 30 + 500 * shown / 100;
+  ax.fillStyle = 'rgba(80,180,255,.25)'; ax.fillRect(30, 80, x - 30, 40);
+  ax.beginPath(); ax.arc(x, 100, 16, 0, Math.PI * 2); ax.fillStyle = '#4fc3f7'; ax.fill();
+  const ok = received > 0 && Math.abs(target - shown) < 0.3 && v.paused;
+  sync.textContent = received ? `反映の状態：受信 ${received} 回 ／ 最新 ${target.toFixed(1)} m ${ok ? '／ 同期済み' : '／ 追従中'}` : '反映の状態：待機中';
+  sync.className = ok ? 'sync ok' : 'sync';
+  requestAnimationFrame(draw);
+}
+draw();
+</script>
+</body></html>

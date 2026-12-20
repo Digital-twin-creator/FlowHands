@@ -2,7 +2,7 @@
 
 [日本語の説明はこちら (README.ja.md)](README.ja.md)
 
-![Demo: 10 actions on a fictional expense form, at real speed (0.21 s), then slowed down](docs/demo.gif)
+![Demo: a saved flow replays a synthetic video 3 times from different start times; the measured values drive a second animation in real time (about 0.2 s of actions per run)](docs/demo.gif)
 
 An MCP server and CLI that lets **Claude Code, Codex (GPT) or any MCP client** operate
 Windows desktop apps and web pages **in batches** instead of one click per model turn.
