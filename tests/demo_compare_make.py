@@ -131,7 +131,7 @@ def scene_frame(sc, k, total, page, elapsed, done):
     d.rectangle([(W - pg.width) // 2 - 6, 144, (W + pg.width) // 2 + 6, 156 + pg.height], fill=WHITE)
     im.paste(pg, ((W - pg.width) // 2, 150))
     if done:
-        msg = f"{sc['steps']} 手を {sc['ms'] / 1000:.2f} 秒で完了"
+        msg = sc.get("msg") or f"{sc['steps']} 手を {sc['ms'] / 1000:.2f} 秒で完了"
         f = font(48)
         w = d.textlength(msg, font=f)
         d.rounded_rectangle([(W - w) / 2 - 30, 776, (W + w) / 2 + 30, 856], 14, fill=GREEN)
@@ -176,20 +176,27 @@ card([("ai-hands", 96, WHITE), ("同じ依頼を、同じ AI に、2つのやり
       ("時間は「依頼してから、完了の返事が来るまで」の実測", 34, GRAY),
       ("映像は合成、ページは架空です", 30, GRAY)], 5.0, items)
 
-# timeline: real seconds -> video seconds. Slower while the right side works, faster afterwards.
-end = max(L["end"], R["end"]) + 2
-phase1 = R["end"] + 2
-sp1, sp2 = 4, max(4, int(round((end - phase1) / 25 / 4)) * 4 or 4)   # left remainder in about 25 s
+# timeline: one constant speed (no hidden speed change); stop when the right side has finished.
+SPEED = 2
+end = R["end"]
 t = 0.0
-while t <= end:
-    speed = sp1 if t < phase1 else sp2
-    add(items, compare_frame(t, speed), 1 / FPS)
-    t += speed / FPS
-items[-1] = (items[-1][0], 3.0)
+while t < end:
+    add(items, compare_frame(t, SPEED), 1 / FPS)
+    t += SPEED / FPS
+im = compare_frame(end, SPEED)
+d = ImageDraw.Draw(im)
+left_now = sum(1 for _, st in L["shots"] if st <= end)
+msg = f"ai-hands は完了。このとき左はまだ {left_now} / 40 枚"
+f = font(50)
+w = d.textlength(msg, font=f)
+d.rounded_rectangle([(W - w) / 2 - 36, 400, (W + w) / 2 + 36, 492], 16, fill=NAVY)
+d.text(((W - w) / 2, 418), msg, font=f, fill=WHITE)
+add(items, im, 3.5)
 
 lc, rc = L["run"]["tool_calls"], R["run"]["tool_calls"]
 card([("依頼から完了の返事まで（実測）", 50, WHITE),
       (f"1手ずつ：{L['end']:.0f} 秒（AI の呼び出し {lc} 回）", 48, (255, 205, 170)),
+      (f"（左が最後まで終わったのは {L['end']:.0f} 秒後。上の映像はここまで映していません）", 28, GRAY),
       (f"ai-hands：{R['end']:.0f} 秒（AI の呼び出し {rc} 回）", 48, (180, 235, 195)),
       ("AI が考える回数が減るほど速くなります", 34, GRAY),
       ("新しい会話で測定。長い作業の途中なら、差はもっと開きます", 30, GRAY)], 6.0, items)
@@ -212,4 +219,4 @@ subprocess.run(common + ["-vf", "fps=8,scale=1000:-1:flags=lanczos,split[a][b];[
                          "[b][p]paletteuse=dither=bayer:bayer_scale=4", str(gif)], check=True)
 shutil.rmtree(work)
 print(json.dumps({"mp4_mb": round(mp4.stat().st_size / 2**20, 2), "gif_mb": round(gif.stat().st_size / 2**20, 2),
-                  "seconds": round(sum(s for _, s in items), 1), "speed_after": sp2}))
+                  "seconds": round(sum(s for _, s in items), 1), "speed": SPEED}))

@@ -49,6 +49,7 @@ SCENES = [
                {"click": "申請する", "role": "button",
                 "expect": {"text": "申請完了：山田 太郎／開発部／8,860 円／給与と一緒に振込"}}]},
     {"key": "video", "title": "動画のチェック", "what": "0.5 秒ごとに 40 コマ撮って保存（くり返し）",
+     "msg": "40 コマ・81 手を {sec} 秒で完了",
      "load": [{"goto": U + "demo_frames.html", "expect": {"text": "読み込み完了"}}],
      "steps": [{"media": "pause"},
                {"repeat": {"from": 0, "to": 19.5, "step": 0.5}, "as": "t", "steps": [
@@ -83,7 +84,8 @@ try:
         layers = [x.get("layer") for x in r["steps"] if x.get("action") == "click"]
         res.append({k: sc[k] for k in ("key", "title", "what")} | {"ok": r["ok"], "ms": r["total_ms"], "t0": t0,
                                                                      "t1": t1, "steps": len(sc["steps"]),
-                                                                     "click_layers": layers})
+                                                                     "click_layers": layers}
+                   | ({"msg": sc["msg"].format(sec=f"{r['total_ms'] / 1000:.2f}")} if "msg" in sc else {}))
 finally:
     b.close()
     srv.terminate()
