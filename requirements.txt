@@ -1,0 +1,18 @@
+# Python 3.11+ on Windows 10/11
+uiautomation==2.0.29
+pyautogui==0.9.54
+mss==10.2.0
+pillow
+pydantic
+mcp==2.4.0
+playwright==1.66.1
+# Windows built-in OCR (optional layer; Japanese/English OCR packs come with Windows)
+winrt-runtime
+winrt-Windows.Media.Ocr
+winrt-Windows.Graphics.Imaging
+winrt-Windows.Storage.Streams
+winrt-Windows.Globalization
+winrt-Windows.Foundation
+winrt-Windows.Foundation.Collections
+# Optional: only for vlm_provider "gemini"
+google-genai

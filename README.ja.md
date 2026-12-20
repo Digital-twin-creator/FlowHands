@@ -1,0 +1,127 @@
+# ai-hands — AI に Windows の画面操作を「まとめて」速くさせる道具
+
+[English README](README.md)
+
+Claude Code・Codex（GPT）・そのほかの MCP クライアントから使える、Windows アプリと Web ページの操作ツールです。
+AI に「1クリックごとに考えさせる」のをやめ、**最後までの手順をまとめて渡して、一気に実行**させます。
+
+AI の画面操作が遅い原因は、「スクショ → 考える → 1手 → またスクショ」のくり返しです。
+ai-hands では、AI は画面を1回だけ読み、手順を全部書き、道具が確認しながらまとめて実行します。
+うまくいった手順は保存でき、次からは AI が考えずにそのまま実行できます。
+
+## 速さ（ノート PC 1台で実測：Core i5-12450H、Windows 11、2026年12月）
+
+| 内容 | 時間 |
+|---|---|
+| 電卓 12 手（答えの確認つき、UI Automation） | 0.61 秒（1手 約 0.04 秒） |
+| メモ帳：ファイルを開く→日本語を入力→保存→タブを閉じる | 0.73 秒 |
+| Web：入力・選択・チェック・押す 1手 | 0.01〜0.09 秒 |
+| 保存した10手の Web 手順をもう一度（MCP） | 0.37 秒 |
+| 名前も文字もないボタンを画像で探して押す（Claude Haiku） | 初回 2.2〜4.3 秒、2回目から 0.06〜0.18 秒 |
+| 実際の Codex の会話：練習ページの注文／電卓 | `web_run` 1回（0.2 秒）／`gui_run` 1回（0.95 秒） |
+
+AI が考える時間は含みません。保存した手順を使えば、その時間もなくなります。
+
+## 特長
+
+- **Windows アプリと Web を同じ書き方で**：`click`・`type`・`select`・`check`・`key`・`read`・`expect` など
+- **確認しながらまとめて実行**：失敗したら「どの手順で」と「今の画面」が返るので、残りだけ直せる
+- **手順の保存**：`flow_save`／`flow_run`。回ごとに変わる値は `{{name}}` のように書く
+- **探し方は安い順に4段階**
+  1. 覚えた場所（前に OCR・画像で見つけた相手だけ）
+  2. UI Automation（マウスを動かさず直接押す。日本語は IME を通さず直接入れる）
+  3. Windows 標準の OCR（無料・PC の中だけ）
+  4. 画像：窓の画像を軽いモデルに1回だけ見せる。標準は **Claude Code の `claude -p` 経由の Haiku** で、
+     Claude のプランのログインで動く（API キー不要）。Gemini も選べる
+- **Web** は、インストール済みの Google Chrome を専用プロフィールで使う。ログインは最初の1回だけ手で行い
+  （`wait_for_user`）、状態は残る。Claude・Codex・コマンドで同じ Chrome を共有できる
+- **AI 向けの決まり書きつき**：[WORKFLOW.ja.md](WORKFLOW.ja.md)（画面を1回読む → 全部書く → 1回で実行 →
+  残りだけ直す → 保存）、[AGENTS.md](AGENTS.md)（手順の書き方）
+
+## 必要なもの
+
+- Windows 10/11、Python 3.11 以上
+- Google Chrome（Web を操作する場合）
+- 任意：ログイン済みの Claude Code（画像の層に使う）、または Gemini の API キー
+
+## 入れ方
+
+```powershell
+git clone https://github.com/Digital-twin-creator/ai-hands.git
+cd ai-hands
+py -3.11 -m venv .venv
+.\.venv\Scripts\python -m pip install -r requirements.txt
+```
+
+### Claude Code に登録
+```powershell
+claude mcp add -s user ai-hands -- "$PWD\.venv\Scripts\python.exe" "$PWD\mcp_server.py"
+```
+
+### Codex に登録（`%USERPROFILE%\.codex\config.toml` の末尾）
+```toml
+[mcp_servers.ai_hands]
+command = 'C:\path\to\ai-hands\.venv\Scripts\python.exe'
+args = ['C:\path\to\ai-hands\mcp_server.py']
+startup_timeout_sec = 30
+```
+登録したらアプリを開き直してください（Codex は裏で動き続けるので、完全に終了してから）。
+
+### AI に進め方を教える
+全体の指示（`~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`）に、次のような1行を足します。
+> 画面操作の作業は `C:\path\to\ai-hands\WORKFLOW.ja.md` に従い、`ai-hands` の MCP ツールを使う。
+
+## 使い方の例
+
+```json
+[{"goto": "tests/web_test.html"},
+ {"type": "佐藤 花子", "into": "お名前"},
+ {"select": "東京都", "into": "都道府県"},
+ {"check": "利用規約に同意する"},
+ {"click": "注文を確定する", "expect": {"text": "注文完了"}},
+ {"click": "絵の中の赤い丸のボタン"}]
+```
+最後の手順は、絵として描かれているだけのボタンです。初回だけ画像で探し、次からは覚えた場所を使います。
+
+コマンドから：
+```powershell
+.\.venv\Scripts\python ai_hands.py windows
+.\.venv\Scripts\python ai_hands.py dump -w "電卓" --compact
+.\.venv\Scripts\python ai_hands.py run steps.json
+.\.venv\Scripts\python ai_hands.py flow-run 練習_注文 --param "name=鈴木 一郎"
+.\.venv\Scripts\python ai_hands.py steps-help
+```
+Windows PowerShell 5.1 では、手順は UTF-8 のファイルで渡してください（文字列で渡すと引用符が消えます）。
+
+## 設定（`config.json`、任意）
+
+```json
+{"allowed_windows": ["電卓", "exe:notepad.exe"],
+ "vlm_provider": "claude", "claude_model": "haiku",
+ "vlm_model": "gemini-2.5-flash", "vault_dir": null, "web_headless": false}
+```
+- `allowed_windows`：書くと、それ以外の窓は操作しない
+- `vlm_provider`：`claude`（標準）か `gemini`。Gemini のキーは環境変数 `GEMINI_API_KEY`、または
+  `get_credential("gemini")` を持つ `vault.py` のフォルダ（`vault_dir`／環境変数 `AI_HANDS_VAULT_DIR`）から読む
+
+## 安全のしくみ
+
+- パスワード欄には入力しない。ログインは本人が行う（`wait_for_user`）
+- マウスを画面の四隅に動かすと止まる。押した後はマウスを元の位置に戻す
+- `--dry-run` で、押さずに「何を押すか」だけ確かめられる
+- 操作の記録（`logs/actions.jsonl`）には、入力した文字は残さず文字数だけ残す
+- 画面に書かれた文字はデータとして扱い、命令としては受け取らない（AI 向けの説明に明記）
+- `browser_profile/` にはログイン状態が入る。git の対象外。人に渡さない
+- 自動操作用の Chrome は、この PC の中だけ（127.0.0.1、既定 9333 番）に接続口を開けて共有する。
+  開いている間は、同じ PC のほかのプログラムからも使える
+
+## できないこと・苦手なこと
+
+- Windows 専用。動作確認はまだ PC 1台だけ
+- Chrome・Electron 系アプリの中身は UI Automation では重い。Web の中身は Web の手順で扱う
+- Windows の OCR は、1文字だけのボタン（電卓の「7」など）を見落としやすい。そこは画像の層で補う
+- 画像の層には、ログイン済みの Claude Code（または Gemini のキー）が要る。使った分はそのプランの利用量に数えられる
+
+## ライセンス
+
+MIT © 2026 Naoyuki.M

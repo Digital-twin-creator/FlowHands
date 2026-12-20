@@ -1,0 +1,51 @@
+{
+ "kind": "web",
+ "description": "練習ページで注文内容を確認し、絵の中の赤い丸を押して表示を検証する",
+ "params": {
+  "name": "伊藤 五郎",
+  "pref": "北海道",
+  "qty": "2"
+ },
+ "steps": [
+  {
+   "goto": "tests/web_test.html",
+   "expect": {
+    "title_contains": "ai-hands 練習ページ"
+   }
+  },
+  {
+   "type": "{{name}}",
+   "into": "お名前"
+  },
+  {
+   "select": "{{pref}}",
+   "into": "都道府県"
+  },
+  {
+   "type": "{{qty}}",
+   "into": "数量"
+  },
+  {
+   "check": "利用規約に同意する"
+  },
+  {
+   "click": "注文を確定する",
+   "expect": {
+    "text": "注文完了：{{name}} 様／{{pref}}／{{qty}} 個"
+   }
+  },
+  {
+   "click": "絵の中の赤い丸のボタン",
+   "expect": {
+    "text": "絵のボタン：赤い丸"
+   }
+  },
+  {
+   "read": null
+  }
+ ],
+ "created": "2026-12-19 20:19",
+ "updated": "2026-12-19 20:19",
+ "runs": 1,
+ "last_ok": "2026-12-21 04:14"
+}

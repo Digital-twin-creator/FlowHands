@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>ai-hands 練習ページ</title>
+<style>
+ body{font-family:"Yu Gothic UI",sans-serif;margin:24px;max-width:760px}
+ label{display:block;margin:10px 0 4px} input,select{font-size:16px;padding:4px}
+ button{font-size:16px;padding:6px 14px;margin-top:12px} #result{margin-top:16px;font-size:20px;color:#0a5}
+ canvas{border:1px solid #ccc;margin-top:16px;display:block}
+</style></head>
+<body>
+<main>
+ <h1>注文フォーム（練習）</h1>
+ <label for="name">お名前</label><input id="name" placeholder="山田 太郎">
+ <label for="pref">都道府県</label>
+ <select id="pref"><option>選んでください</option><option>北海道</option><option>東京都</option><option>大阪府</option></select>
+ <label for="qty">数量</label><input id="qty" type="number" value="1">
+ <label><input id="agree" type="checkbox"> 利用規約に同意する</label>
+ <label for="pw">パスワード</label><input id="pw" type="password" autocomplete="current-password">
+ <button id="send" onclick="send()">注文を確定する</button>
+ <div id="result" role="status"></div>
+ <p><a href="#done" onclick="document.getElementById('result').textContent='リンクが押されました'">次のページへ</a></p>
+ <p>下は絵として描いただけのボタン（中の構造がない）：</p>
+ <canvas id="cv" width="420" height="120"></canvas>
+</main>
+<script>
+function send(){
+  const n=document.getElementById('name').value, p=document.getElementById('pref').value,
+        q=document.getElementById('qty').value, a=document.getElementById('agree').checked;
+  document.getElementById('result').textContent = a ? `注文完了：${n} 様／${p}／${q} 個` : '同意が必要です';
+}
+const c=document.getElementById('cv'), x=c.getContext('2d');
+x.fillStyle='#eee';x.fillRect(0,0,420,120);
+x.fillStyle='#e33';x.beginPath();x.arc(320,60,36,0,Math.PI*2);x.fill();
+x.fillStyle='#fff';x.font='bold 22px sans-serif';x.fillText('赤',309,68);
+x.fillStyle='#36c';x.fillRect(30,30,120,60);x.fillStyle='#fff';x.fillText('青い四角',42,68);
+c.addEventListener('click',e=>{const r=c.getBoundingClientRect(),px=e.clientX-r.left,py=e.clientY-r.top;
+  const hit=Math.hypot(px-320,py-60)<36?'赤い丸':(px>30&&px<150&&py>30&&py<90?'青い四角':'外れ');
+  document.getElementById('result').textContent='絵のボタン：'+hit;});
+</script>
+</body></html>

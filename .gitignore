@@ -1,0 +1,22 @@
+# Login state (cookies) of the automation Chrome: never commit
+browser_profile/
+
+# Local, machine-specific or personal
+.venv/
+__pycache__/
+*.pyc
+logs/
+cache/
+config.json
+*.bak
+*.json.bak
+
+# Saved flows are personal work; only the practice examples are tracked
+flows/*
+!flows/練習_*.json
+
+# Notes about this PC only
+LOCAL_NOTES.md
+
+# Local shim for the old CLI name
+/win_gui.py

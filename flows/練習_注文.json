@@ -1,0 +1,62 @@
+{
+ "kind": "web",
+ "description": "練習ページで注文フォームを埋めて確定する",
+ "params": {
+  "name": "佐藤 花子",
+  "pref": "東京都",
+  "qty": "3"
+ },
+ "steps": [
+  {
+   "goto": "tests/web_test.html"
+  },
+  {
+   "type": "{{name}}",
+   "into": "お名前"
+  },
+  {
+   "select": "{{pref}}",
+   "into": "都道府県"
+  },
+  {
+   "type": "{{qty}}",
+   "into": "数量"
+  },
+  {
+   "check": "利用規約に同意する"
+  },
+  {
+   "click": "注文を確定する",
+   "expect": {
+    "text": "注文完了：{{name}} 様／{{pref}}／{{qty}} 個"
+   }
+  },
+  {
+   "type": "secret",
+   "into": "パスワード",
+   "optional": true
+  },
+  {
+   "click": "絵の中の青い四角のボタン",
+   "expect": {
+    "text": "絵のボタン：青い四角"
+   }
+  },
+  {
+   "click": "絵の中の赤い丸のボタン",
+   "expect": {
+    "text": "絵のボタン：赤い丸"
+   }
+  },
+  {
+   "click": "絵の中の青い四角のボタン",
+   "expect": {
+    "text": "絵のボタン：青い四角"
+   }
+  }
+ ],
+ "created": "2026-12-19 19:21",
+ "updated": "2026-12-19 19:21",
+ "runs": 2,
+ "last_ok": "2026-12-19 19:22"
+}
