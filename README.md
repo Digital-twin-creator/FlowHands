@@ -59,6 +59,18 @@ The model's own thinking time is not included; that is what saved flows remove.
 
 ## Install
 
+**Easy way**
+1. "Code" → "Download ZIP" on this page, extract it anywhere (or `git clone`)
+2. **Double-click `install.cmd`** in the folder
+3. Answer `y` when asked (registering with Claude Code / Codex). It ends with a self check: "Ready to use."
+4. Restart Claude Code / Codex
+
+`install.cmd` finds Python 3.10+ (or tells you how to get it), creates `.venv`, installs the libraries,
+registers the MCP server with Claude Code and Codex if they are installed (asks first; backs up Codex's
+config), then runs the self check. Later, `.venv\Scripts\python ai_hands.py doctor` tells you what to fix.
+
+**By hand**
+
 ```powershell
 git clone https://github.com/Digital-twin-creator/ai-hands.git
 cd ai-hands

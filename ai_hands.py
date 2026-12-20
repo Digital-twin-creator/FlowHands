@@ -99,6 +99,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--continue", dest="cont", action="store_true")
     p.add_argument("--keep-open", action="store_true", help="leave Chrome open until Enter is pressed")
     p = sub.add_parser("eval-mode", help="turn page JavaScript (web step eval) on/off"); p.add_argument("state", nargs="?", choices=["on", "off"])
+    sub.add_parser("doctor", help="self check: what works, what to fix")
     sub.add_parser("flow-list")
     p = sub.add_parser("flow-run"); p.add_argument("name")
     p.add_argument("--param", action="append", default=[], help="key=value (repeatable)")
@@ -110,6 +111,9 @@ def main(argv: list[str] | None = None) -> int:
     a.no_cache = getattr(a, "no_cache", False)
     a.ascii = getattr(a, "ascii", False) or bool(os.environ.get("AI_HANDS_ASCII") or os.environ.get("WIN_GUI_ASCII"))
 
+    if a.cmd == "doctor":       # before importing gui_core: it must work even when libraries are missing
+        import doctor
+        return doctor.main(a.ascii)
     import gui_core as g  # imported after arg parsing so --help is instant
     import_ms = int((time.perf_counter() - T_START) * 1000)
     cache = not a.no_cache

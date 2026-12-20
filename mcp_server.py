@@ -8,6 +8,7 @@ from __future__ import annotations
 import asyncio
 import concurrent.futures
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -241,6 +242,10 @@ async def web_run(steps: list[dict], dry_run: bool = False, stop_on_error: bool 
     {"eval": "() => ..."} only if the user turned it on. Newest full list: steps_help (may have more than this).
     Any step may add "expect": {"url_contains"|"title_contains"|"text"|"no_text"|"element"|"no_element": "...",
     or "value": "...", "of": "<field>"}, "timeout" (s), "optional": true."""
+    if os.environ.get("AI_HANDS_ONE_STEP") and (len(steps) > 1 or any("repeat" in s for s in steps)):
+        # comparison mode for demos: behave like a usual one-action-per-call browser tool
+        return _j({"ok": False, "error": "one_step_mode",
+                   "message": "this server allows exactly one step per web_run call (no repeat)"})
     return _j(await _call(lambda: _web().run(steps, dry_run, True, stop_on_error), _executor=WEB_EXEC))
 
 

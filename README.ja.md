@@ -54,7 +54,18 @@ AI が考える時間は含みません。保存した手順を使えば、そ�
 - Google Chrome（Web を操作する場合）
 - 任意：ログイン済みの Claude Code（画像の層に使う）、または Gemini の API キー
 
-## 入れ方
+## 入れ方（かんたん）
+
+1. このページ右上の「Code」→「Download ZIP」で落として、好きな場所に展開する（`git clone` でもよい）
+2. 展開したフォルダの **`install.cmd` をダブルクリック**
+3. 聞かれたら `y` で答える（Claude Code・Codex への登録など）。最後に自己診断が出て「使える状態です」と出たら完了
+4. Claude Code・Codex を起動し直す
+
+`install.cmd` がやること：Python 3.10 以上を探す（なければ入れ方を案内）→ 作業用の環境（`.venv`）を作ってライブラリを入れる →
+Claude Code・Codex に登録（入っていれば。先に確認する。Codex の設定は控えを残す）→ 自己診断。
+うまく動かないときは `.venv\Scripts\python ai_hands.py doctor` で、どこを直せばよいかが出ます。
+
+### 手で入れる場合
 
 ```powershell
 git clone https://github.com/Digital-twin-creator/ai-hands.git

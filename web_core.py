@@ -263,7 +263,16 @@ class Browser:
             time.sleep(interval)
 
     # ---------------------------------------------------------------- steps
+    ACTIONS = ("repeat", "goto", "shot", "media", "upload", "download", "table", "dialog", "eval", "click",
+               "type", "key", "select", "check", "uncheck", "hover", "scroll", "read", "tab", "back", "reload",
+               "wait", "wait_for", "wait_for_user")
+
     def step(self, st: dict, dry_run=False, use_cache=True) -> dict:
+        acts = [k for k in self.ACTIONS if k in st]
+        if "download" in st:                      # download names its button with "click"
+            acts = [k for k in acts if k != "click"]
+        if len(acts) > 1:   # never run one of them silently and drop the others
+            raise GuiError("bad_step", f"one step has several actions {acts}: write one step per action")
         page = self.ensure()
         to = float(st.get("timeout", 5))
         if "repeat" in st:

@@ -1170,6 +1170,9 @@ def run(steps: list[dict], window: str | None = None, dry_run: bool = False,
         ts = time.perf_counter()
         w = st.get("window", cur) if any(k in st for k in ("click", "type", "key", "wait_for", "expect")) else cur
         try:
+            acts = [k for k in ("launch", "click", "type", "key", "wait", "wait_for") if k in st]
+            if len(acts) > 1:   # never run one of them silently and drop the others
+                raise GuiError("bad_step", f"one step has several actions {acts}: write one step per action")
             if set(st) <= {"window"}:
                 cur = st["window"]
                 find_window(cur, timeout=st.get("timeout", 5))
