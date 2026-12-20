@@ -65,19 +65,17 @@ def clip(run, text, sub=None, tail=0.0, slow=1.0):
 
 
 card([("ai-hands", 76, WHITE),
-      ("AI に Windows の画面操作を「まとめて」速くさせる", 34, WHITE),
-      ("Batched GUI & browser automation for Claude Code / Codex (MCP)", 22, GRAY)], 3.0)
+      ("架空の経費精算フォームを、AI の手順どおり 10 手で操作します", 32, WHITE),
+      ("A fictional expense form, 10 actions, at real speed", 22, GRAY)], 2.5)
+clip("real", f"実際の速さ：10手で {real_ms / 1000:.2f} 秒（実測）",
+     "「承認」の印の場所は、前に画像で探して覚えたものを使っています（初回は約 5 秒）", tail=3.0)
+card([("速すぎて見えないので、ゆっくりもう一度", 42, WHITE),
+      ("Too fast to follow — the same 10 actions, slowed down", 22, GRAY)], 2.5)
+clip("slow", "見やすくするため、1手ごとに 0.6 秒待っています",
+     "表を読む → 入力 → 選択 → チェック → 絵だけの「承認」の印（初回は画像で探して約 5 秒）→ 申請 → 結果を確認", tail=1.5)
 card([("従来：スクショ → AI が考える → 1手 … を10回", 34, GRAY),
       ("ai-hands：画面を1回読む → 10手を1回で実行", 40, WHITE),
       ("Usual: screenshot → think → 1 action, ×10    ai-hands: read once → run 10 actions in one call", 20, GRAY)], 3.5)
-card([("デモ：架空の経費精算フォーム（10手）", 38, WHITE),
-      ("表を読む・入力・選択・チェック・絵だけのボタン・申請・結果の確認", 26, GRAY),
-      ("Demo: a fictional expense form — read, type, select, check, a canvas-only button, submit, verify", 20, GRAY)], 3.0)
-clip("slow", "見やすくするため、1手ごとに 0.6 秒待っています",
-     "「承認」の印は絵だけなので、初回は画像（Claude Haiku）で探して約 5 秒。場所は覚えて次から使います", tail=1.0)
-card([("実際の速さで、もう一度", 46, WHITE), ("Now at real speed", 24, GRAY)], 2.0)
-clip("real", f"実際の速さ：10手で {real_ms / 1000:.2f} 秒（実測）",
-     f"Real speed: 10 actions in {real_ms / 1000:.2f} s — the stamp position is reused from the first run", tail=3.0)
 card([("ai-hands", 60, WHITE),
       ("github.com/Digital-twin-creator/ai-hands", 32, WHITE),
       ("MIT License  ·  Windows  ·  Claude Code / Codex / any MCP client", 22, GRAY)], 3.5)
