@@ -266,16 +266,33 @@ class Browser:
     def step(self, st: dict, dry_run=False, use_cache=True) -> dict:
         page = self.ensure()
         to = float(st.get("timeout", 5))
+        if "repeat" in st:
+            return self._repeat(st, dry_run, use_cache)
         if "goto" in st:
-            if not dry_run:
-                url = st["goto"]
+            url = st["goto"]
             if "://" not in url and not url.startswith(("about:", "data:")):
                 # A relative file path (e.g. "tests/web_test.html") is resolved from the ai-hands folder
                 p = Path(url) if Path(url).is_absolute() else g.BASE / url
                 if p.exists():
                     url = p.resolve().as_uri()
-            page.goto(url, wait_until=st.get("wait_until", "domcontentloaded"))
-            return {"ok": True, "action": "goto", "url": page.url}
+            if not dry_run:
+                page.goto(url, wait_until=st.get("wait_until", "domcontentloaded"))
+            return {"ok": True, "action": "goto", "url": url if dry_run else page.url}
+        if "shot" in st:
+            return self._shot_step(st, page, to, dry_run)
+        if "media" in st:
+            return self._media(st, page, to, dry_run)
+        if "upload" in st:
+            return self._upload(st, page, to, dry_run)
+        if "download" in st:
+            return self._download(st, page, to, dry_run)
+        if "table" in st:
+            return self._table(st, page, to)
+        if "dialog" in st:
+            self._set_dialog(st["dialog"], st.get("text"))
+            return {"ok": True, "action": "dialog", "policy": st["dialog"]}
+        if "eval" in st:
+            return self._eval(st, page, dry_run)
         if "click" in st:
             text, role, via = st.get("click"), st.get("role"), st.get("via", "auto")
             button = st.get("button", "left")
@@ -393,6 +410,187 @@ class Browser:
             return {"ok": True, "action": "expect"}
         raise GuiError("bad_step", f"unknown web step: {st}")
 
+    # ---------------------------------------------------------------- extra steps
+    def _target(self, st, key, to, purpose="click"):
+        """Element named by st[key] (text) / role / ref / css, or None when nothing names one."""
+        text = st.get(key) if key else None
+        if text or st.get("role") or st.get("ref") or st.get("css"):
+            return self.find(text, st.get("role"), st.get("ref"), st.get("css"), st.get("nth", 0),
+                             purpose=purpose, timeout=to)
+        return None
+
+    @staticmethod
+    def _out_path(value, folder: str, default_name: str) -> Path:
+        """Relative paths go under the ai-hands folder's <folder>/ ; a path ending in / or \\ is a folder."""
+        if not value:
+            p = g.BASE / folder / default_name
+        else:
+            p = Path(value)
+            if not p.is_absolute():
+                p = g.BASE / folder / p
+            if str(value).endswith(("/", "\\")) or (p.exists() and p.is_dir()):
+                p = p / default_name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        return p
+
+    def _repeat(self, st, dry_run, use_cache):
+        """{"repeat": [values] | {"from": a, "to": b, "step": s} | N, "as": "t", "steps": [...]}
+        Runs the sub-steps once per value; "{{t}}" (the "as" name) and "{{i}}" (0-based) are replaced."""
+        spec, name = st["repeat"], st.get("as", "value")
+        if isinstance(spec, int):
+            values = list(range(spec))
+        elif isinstance(spec, dict):
+            a, b, s = float(spec.get("from", 0)), float(spec["to"]), float(spec.get("step", 1))
+            n = int(round((b - a) / s)) + 1
+            values = [round(a + k * s, 6) for k in range(max(0, n))]
+            values = [int(v) if float(v).is_integer() and isinstance(spec.get("step", 1), int) else v
+                      for v in values]
+        else:
+            values = list(spec)
+        if len(values) > int(g.CFG.get("web_repeat_max", 1000)):
+            raise GuiError("too_many", f"repeat has {len(values)} values (limit web_repeat_max in config.json)")
+        outputs, t0 = [], time.perf_counter()
+        for i, v in enumerate(values):
+            enc = json.dumps(st["steps"], ensure_ascii=False)
+            vs = json.dumps(v, ensure_ascii=False)[1:-1] if isinstance(v, str) else str(v)
+            sub = json.loads(enc.replace("{{" + name + "}}", vs).replace("{{i}}", str(i)))
+            for j, s in enumerate(sub):
+                try:
+                    r = self.step(s, dry_run, use_cache)
+                    if "expect" in s and not dry_run:
+                        r["expect"] = self.wait_until(s["expect"], float(s.get("timeout", 5)))
+                except GuiError as e:
+                    if s.get("optional"):
+                        continue
+                    e.extra.update(repeat_index=i, repeat_value=v, sub_step=j)
+                    raise
+                keep = {k: r[k] for k in ("path", "text", "rows", "value", "file") if k in r}
+                if keep:
+                    outputs.append({"i": i, "value": v, **keep})
+        return {"ok": True, "action": "repeat", "count": len(values), "outputs": outputs,
+                "ms": now_ms(t0)}
+
+    def _shot_step(self, st, page, to, dry_run):
+        """{"shot": "name.png" | "folder/" | null, "of": <element text>, "role"/"css", "full_page": true}
+        Saves a screenshot of the page (or one element). Relative paths go under shots/."""
+        loc = self._target(st, "of", to)
+        name = time.strftime("shot_%Y%m%d_%H%M%S") + f"_{int(time.time() * 1000) % 1000:03d}.png"
+        p = self._out_path(st["shot"], "shots", name)
+        if not dry_run:
+            kind = "jpeg" if p.suffix.lower() in (".jpg", ".jpeg") else "png"
+            extra = {"quality": int(st.get("quality", 85))} if kind == "jpeg" else {}
+            if loc is not None:
+                loc.screenshot(path=str(p), type=kind, timeout=to * 1000, **extra)
+            else:
+                page.screenshot(path=str(p), type=kind, full_page=bool(st.get("full_page")), **extra)
+        return {"ok": True, "action": "shot", "path": str(p)}
+
+    def _media(self, st, page, to, dry_run):
+        """{"media": "seek"|"play"|"pause"|"rate"|"state", "value": 12.5, "of": <element>|null}
+        Controls a <video>/<audio> (the first one on the page when "of"/"css" is not given)."""
+        op = st["media"]
+        if op not in ("seek", "play", "pause", "rate", "state"):
+            raise GuiError("bad_step", f"media: unknown operation {op!r}")
+        loc = self._target(st, "of", to) or page.locator("video, audio").first
+        if dry_run:
+            return {"ok": True, "action": "media", "op": op}
+        js = """async (e, [op, val]) => {
+          if (!(e instanceof HTMLMediaElement)) e = e.querySelector('video, audio');
+          if (!e) throw new Error('no <video> or <audio> element');
+          if (op === 'seek') { const t = Number(val);
+            if (Math.abs(e.currentTime - t) > 1e-3) { await new Promise((res) => {
+              e.addEventListener('seeked', res, {once: true}); e.currentTime = t; }); } }
+          else if (op === 'play') { await e.play(); }
+          else if (op === 'pause') { e.pause(); }
+          else if (op === 'rate') { e.playbackRate = Number(val); }
+          return {time: e.currentTime, duration: e.duration, paused: e.paused, rate: e.playbackRate};
+        }"""
+        state = loc.evaluate(js, [op, st.get("value")], timeout=to * 1000)
+        return {"ok": True, "action": "media", "op": op, "value": state}
+
+    def _upload(self, st, page, to, dry_run):
+        """{"upload": "C:/path/file.mp4" | [paths], "into": <file field or the button that opens the picker>}"""
+        files = st["upload"] if isinstance(st["upload"], list) else [st["upload"]]
+        paths = []
+        for f in files:
+            p = Path(f) if Path(f).is_absolute() else g.BASE / f
+            if not p.exists():
+                raise GuiError("file_not_found", f"upload: no such file {p}")
+            paths.append(str(p))
+        loc = self._target(st, "into", to)
+        if loc is None:
+            loc = page.locator("input[type=file]").first
+        if not dry_run:
+            is_input = loc.evaluate("e => e.tagName === 'INPUT' && e.type === 'file'")
+            if is_input:
+                loc.set_input_files(paths, timeout=to * 1000)
+            else:
+                with page.expect_file_chooser(timeout=to * 1000) as fc:
+                    loc.click(timeout=to * 1000)
+                fc.value.set_files(paths)
+        return {"ok": True, "action": "upload", "files": [Path(p).name for p in paths]}
+
+    def _download(self, st, page, to, dry_run):
+        """{"download": "folder/" | "name.csv" | null, "click": <button/link that starts it>}
+        Saves the file under downloads/ (relative paths) and returns its path."""
+        loc = self._target(st, "click", to)
+        if loc is None:
+            raise GuiError("bad_step", "download: say what to click with \"click\" (or role/css/ref)")
+        if dry_run:
+            return {"ok": True, "action": "download"}
+        with page.expect_download(timeout=float(st.get("timeout", 30)) * 1000) as dl:
+            loc.click(timeout=to * 1000)
+        d = dl.value
+        p = self._out_path(st["download"], "downloads", d.suggested_filename or "download")
+        d.save_as(str(p))
+        return {"ok": True, "action": "download", "file": str(p), "bytes": p.stat().st_size}
+
+    def _table(self, st, page, to):
+        """{"table": <text in/near the table>|null, "role"/"css"} -> rows as lists of cell texts."""
+        loc = self._target(st, "table", to, purpose="read") or page.locator("table").first
+        rows = loc.evaluate("""e => {
+          const t = e.closest('table') || (e.tagName === 'TABLE' ? e : e.querySelector('table'));
+          if (t) return [...t.rows].map(r => [...r.cells].map(c => c.innerText.trim()));
+          const grid = e.closest('[role=table],[role=grid]') || e;
+          return [...grid.querySelectorAll('[role=row]')].map(r =>
+            [...r.querySelectorAll('[role=cell],[role=gridcell],[role=columnheader],[role=rowheader]')]
+              .map(c => c.innerText.trim()));
+        }""", timeout=to * 1000)
+        n = int(st.get("max_rows", 200))
+        return {"ok": True, "action": "table", "rows": rows[:n], "truncated": len(rows) > n}
+
+    def _set_dialog(self, policy, text=None):
+        """{"dialog": "accept"|"dismiss"|"default", "text": "<answer for prompt()>"}: applies to later dialogs."""
+        if policy not in ("accept", "dismiss", "default"):
+            raise GuiError("bad_step", f"dialog: use accept, dismiss or default (got {policy!r})")
+        self.dialog_policy = None if policy == "default" else (policy, text)
+        self.last_dialogs = []
+        if not getattr(self, "_dialog_hooked", False):
+            def on_dialog(d):
+                pol = getattr(self, "dialog_policy", None)
+                if pol is None:
+                    return d.dismiss()   # same as Playwright's default
+                self.last_dialogs.append({"type": d.type, "message": d.message[:300], "answer": pol[0]})
+                d.accept(pol[1] or "") if pol[0] == "accept" else d.dismiss()
+            self.ctx.on("dialog", on_dialog)
+            self._dialog_hooked = True
+
+    def _eval(self, st, page, dry_run):
+        """{"eval": "<JavaScript expression or function>", "arg": ...}: OFF by default.
+        Turn on/off with `ai_hands.py eval-mode on|off` (config.json web_allow_eval). Read fresh each time."""
+        try:
+            allowed = bool(json.loads(g.CONFIG_FILE.read_text(encoding="utf-8")).get("web_allow_eval"))
+        except Exception:
+            allowed = False
+        if not allowed:
+            raise GuiError("eval_disabled", "running page JavaScript is turned off. The user can turn it on with "
+                           "`ai_hands.py eval-mode on` (and off again with `eval-mode off`).")
+        if dry_run:
+            return {"ok": True, "action": "eval"}
+        v = page.evaluate(st["eval"], st.get("arg"))
+        s = json.dumps(v, ensure_ascii=False, default=str)
+        return {"ok": True, "action": "eval", "value": v if len(s) <= 20000 else s[:20000]}
+
     def run(self, steps: list[dict], dry_run=False, use_cache=True, stop_on_error=True) -> dict:
         t0 = time.perf_counter()
         report = []
@@ -404,7 +602,8 @@ class Browser:
                     r["expect"] = self.wait_until(st["expect"], float(st.get("timeout", 5)))
                 r.update(step=i, step_ms=now_ms(ts))
                 report.append(r)
-                g.log_action({k: v for k, v in r.items() if k not in ("ok", "text")} | {"web": True})
+                g.log_action({k: v for k, v in r.items()
+                              if k not in ("ok", "text", "rows", "value", "outputs")} | {"web": True})
             except Exception as e:
                 err = e.to_dict() if isinstance(e, GuiError) else {"ok": False, "error": type(e).__name__,
                                                                     "message": str(e).split("\n")[0][:300]}
@@ -441,6 +640,18 @@ WEB_STEP_HELP = """Web steps (same style as desktop steps):
   {"tab": "new"} {"tab": 0} {"back": true} {"reload": true} {"wait": 0.5}
   {"wait_for": {"text": "完了"}, "timeout": 10}
   {"wait_for_user": "ブラウザでログインしてください", "until": {"url_contains": "/home"}, "timeout": 300}
+  {"shot": "check/frame.png", "of": "プレビュー"}  (page or one element; relative paths under shots/;
+     "folder/" = auto name; .jpg = JPEG; "full_page": true)  -> returns "path"
+  {"repeat": {"from": 0, "to": 19.5, "step": 0.5}, "as": "t", "steps": [...]}   ({{t}} and {{i}} replaced;
+     also "repeat": ["a", "b"] or "repeat": 5)  -> returns "outputs" (paths / texts / rows of the sub-steps)
+  {"media": "seek", "value": 12.5}  {"media": "play"} {"media": "pause"} {"media": "rate", "value": 2}
+     {"media": "state"}   (first <video>/<audio>, or "of"/"css")  -> returns time/duration/paused
+  {"upload": "C:/data/clip.mp4", "into": "動画ファイル"}  (file field, or the button that opens the picker)
+  {"download": "reports/", "click": "CSVをダウンロード"}  (saved under downloads/)  -> returns "file"
+  {"table": "金額"}  {"table": null}  -> returns "rows" (lists of cell texts)
+  {"dialog": "accept"} {"dialog": "accept", "text": "answer"} {"dialog": "dismiss"}  (applies to later
+     alert/confirm/prompt; the default dismisses them)
+  {"eval": "() => document.title"}  OFF by default; the user turns it on with `ai_hands.py eval-mode on`
   expect: {"url_contains"} {"title_contains"} {"text"} {"no_text"} {"element", "role"} {"no_element"}
           {"value": "...", "of": "<field>"}
 """

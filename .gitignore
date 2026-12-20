@@ -20,3 +20,5 @@ LOCAL_NOTES.md
 
 # Local shim for the old CLI name
 /win_gui.py
+shots/
+downloads/

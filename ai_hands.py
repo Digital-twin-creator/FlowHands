@@ -98,6 +98,7 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("web-run"); p.add_argument("steps", help="UTF-8 .json file path (or inline JSON from bash)")
     p.add_argument("--continue", dest="cont", action="store_true")
     p.add_argument("--keep-open", action="store_true", help="leave Chrome open until Enter is pressed")
+    p = sub.add_parser("eval-mode", help="turn page JavaScript (web step eval) on/off"); p.add_argument("state", nargs="?", choices=["on", "off"])
     sub.add_parser("flow-list")
     p = sub.add_parser("flow-run"); p.add_argument("name")
     p.add_argument("--param", action="append", default=[], help="key=value (repeatable)")
@@ -163,6 +164,12 @@ def main(argv: list[str] | None = None) -> int:
                     input("Enter to close the browser...")
             finally:
                 b.close()
+        elif a.cmd == "eval-mode":
+            cfg = json.loads(g.CONFIG_FILE.read_text(encoding="utf-8")) if g.CONFIG_FILE.exists() else {}
+            if a.state:
+                cfg["web_allow_eval"] = a.state == "on"
+                g.CONFIG_FILE.write_text(json.dumps(cfg, ensure_ascii=False, indent=2), encoding="utf-8")
+            r = {"ok": True, "web_allow_eval": bool(cfg.get("web_allow_eval"))}
         elif a.cmd == "flow-list":
             import flows
             r = flows.list_flows()

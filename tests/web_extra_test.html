@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>ai-hands 追加機能のテスト</title>
+<style>body{font-family:"Yu Gothic UI",Meiryo,sans-serif;margin:20px} section{margin:14px 0}
+video{width:320px;height:180px;background:#000} td,th{border:1px solid #ccc;padding:3px 8px}</style></head>
+<body>
+<h1>追加機能のテスト</h1>
+<section><label for="f">動画ファイル</label> <input id="f" type="file">
+  <span id="fname" role="status" aria-label="選んだファイル">未選択</span></section>
+<section><button id="pick">ファイルを選ぶ</button><input id="f2" type="file" hidden>
+  <span id="fname2" role="status" aria-label="ボタンで選んだファイル">未選択</span></section>
+<section><button id="dl">CSVをダウンロード</button></section>
+<section><table aria-label="売上表"><tr><th>店</th><th>金額</th></tr>
+  <tr><td>架空商店</td><td>1,200</td></tr><tr><td>テスト堂</td><td>3,400</td></tr></table></section>
+<section><button id="del">記録を削除</button> <span id="delres" role="status" aria-label="削除の結果">未操作</span></section>
+<section><video id="v" muted preload="auto"></video></section>
+<script>
+f.onchange = () => fname.textContent = '選択：' + [...f.files].map(x => x.name).join(', ');
+pick.onclick = () => f2.click();
+f2.onchange = () => fname2.textContent = '選択：' + [...f2.files].map(x => x.name).join(', ');
+dl.onclick = () => { const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob(['店,金額\n架空商店,1200\n'], {type: 'text/csv'}));
+  a.download = 'sales.csv'; a.click(); };
+del.onclick = () => { delres.textContent = confirm('本当に削除しますか？') ? '削除しました' : 'キャンセルしました'; };
+fetch('assets/sim_run.webm').then(r => r.blob()).then(b => v.src = URL.createObjectURL(b));
+</script>
+</body></html>

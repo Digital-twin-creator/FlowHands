@@ -55,6 +55,13 @@ Automation Chrome = installed Google Chrome with its own persistent profile (`br
 - Locating: `ref`/`css` → role+name, label, placeholder, text, title, alt (all frames) → pixel cache →
   vision (Haiku). `via`: auto | dom | vlm. `read` returns the text so you rarely need another dump.
 - Other steps: `key`, `scroll`, `hover`, `uncheck`, `tab` ("new"/index), `back`, `reload`, `wait`, `wait_for`.
+- `{"shot": "check/a.png", "of": "プレビュー"}` saves a screenshot (page or element; under shots/).
+  `{"repeat": {"from": 0, "to": 19.5, "step": 0.5}, "as": "t", "steps": [...]}` runs sub-steps per value (`{{t}}`, `{{i}}`):
+  use it instead of writing the same steps many times. `{"media": "seek"|"play"|"pause"|"rate"|"state", "value": 12.5}`
+  controls the first video/audio. `{"upload": "C:/x.mp4", "into": "<file field or picker button>"}`,
+  `{"download": "folder/", "click": "<button>"}` (under downloads/), `{"table": "<text>"}` -> rows,
+  `{"dialog": "accept"|"dismiss"}` for later confirm/alert/prompt. `{"eval": "() => ..."}` only works if the user
+  turned it on (`ai_hands.py eval-mode on`); never turn it on yourself. Full list: `ai_hands.py steps-help`.
 - Login: never type passwords (refused). Use
   `{"wait_for_user": "ブラウザでログインしてください", "until": {"url_contains": "/home"}, "timeout": 300}`;
   the login then stays in the profile.

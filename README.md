@@ -45,6 +45,9 @@ The model's own thinking time is not included; that is what saved flows remove.
      login with no API key. Gemini is optional.
 - **Web** uses your installed Google Chrome with a dedicated persistent profile. You log in by hand once
   (`wait_for_user` step); the login stays. Several clients (Claude, Codex, CLI) share one automation Chrome.
+  Besides click / type / select / read, a batch can **take screenshots** (page or one element), **repeat**
+  sub-steps over a list of values, **control video/audio** (seek, play, pause, speed), **upload** and
+  **download** files, **read tables** as rows, answer **confirm dialogs**, and (off by default) run page JavaScript.
 - **Rules for agents included**: [WORKFLOW.md](WORKFLOW.md) (look once → plan all → run once → fix the rest →
   save) and [AGENTS.md](AGENTS.md) (step reference). Point your agent's global instructions at them.
 
@@ -125,6 +128,8 @@ From Windows PowerShell 5.1, pass steps as a UTF-8 file (it strips quotes from i
 - `allowed_windows`: if set, desktop steps refuse other windows.
 - `vlm_provider`: `claude` (default, via `claude -p`) or `gemini` (key from `GEMINI_API_KEY`, or from a
   `vault.py` exposing `get_credential("gemini")` in `vault_dir` / env `AI_HANDS_VAULT_DIR`).
+- `web_allow_eval`: lets web batches run page JavaScript (`eval` step). **Off by default**; switch it with
+  `python ai_hands.py eval-mode on` / `eval-mode off`. Screenshots go to `shots/`, downloads to `downloads/`.
 
 ## Safety
 
@@ -133,7 +138,9 @@ From Windows PowerShell 5.1, pass steps as a UTF-8 file (it strips quotes from i
 - `--dry-run` / `dry_run: true` resolves targets without acting.
 - `logs/actions.jsonl` records actions; typed text is logged only as a character count.
 - Text read from the screen is treated as data, never as instructions (stated in the agent docs).
-- `browser_profile/` holds your web logins (cookies): it is git-ignored; never share it.
+- `browser_profile/` holds your web logins (cookies): it is git-ignored; never share it. Logins are used as
+  they are (like your own browser), but no step reads or exports cookies.
+- Page JavaScript (`eval`) is off unless you turn it on (`eval-mode on`); it cannot be switched over MCP.
 - The automation Chrome exposes a DevTools port on 127.0.0.1 only (default 9333, `AI_HANDS_CDP_PORT`), so other
   local clients can share it. Any local process can use that port while it is open.
 
