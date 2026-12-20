@@ -459,10 +459,17 @@ class Browser:
         if len(values) > int(g.CFG.get("web_repeat_max", 1000)):
             raise GuiError("too_many", f"repeat has {len(values)} values (limit web_repeat_max in config.json)")
         outputs, t0 = [], time.perf_counter()
+        enc = json.dumps(st["steps"], ensure_ascii=False)
+        pat = re.compile(r"\{\{(" + re.escape(name) + r"|i)(?::([^{}]+))?\}\}")
         for i, v in enumerate(values):
-            enc = json.dumps(st["steps"], ensure_ascii=False)
-            vs = json.dumps(v, ensure_ascii=False)[1:-1] if isinstance(v, str) else str(v)
-            sub = json.loads(enc.replace("{{" + name + "}}", vs).replace("{{i}}", str(i)))
+            def fill(m, i=i, v=v):
+                val = i if m.group(1) == "i" and name != "i" else v
+                try:
+                    s = format(val, m.group(2)) if m.group(2) else str(val)   # {{i:02d}} -> 07, {{t:.1f}}
+                except (ValueError, TypeError):
+                    s = str(val)
+                return json.dumps(s, ensure_ascii=False)[1:-1]
+            sub = json.loads(pat.sub(fill, enc))
             for j, s in enumerate(sub):
                 try:
                     r = self.step(s, dry_run, use_cache)
@@ -656,9 +663,12 @@ WEB_STEP_HELP = """Web steps (same style as desktop steps):
   {"shot": "check/frame.png", "of": "プレビュー"}  (page or one element; relative paths under shots/;
      "folder/" = auto name; .jpg = JPEG; "full_page": true)  -> returns "path"
   {"repeat": {"from": 0, "to": 19.5, "step": 0.5}, "as": "t", "steps": [...]}   ({{t}} and {{i}} replaced;
+     with a format too: "frame_{{i:02d}}.jpg" -> frame_07.jpg, "{{t:.1f}}";
      also "repeat": ["a", "b"] or "repeat": 5)  -> returns "outputs" (paths / texts / rows of the sub-steps)
+     Use repeat whenever the same steps run for many values: shorter to write, so the agent answers faster.
   {"media": "seek", "value": 12.5}  {"media": "play"} {"media": "pause"} {"media": "rate", "value": 2}
      {"media": "state"}   (first <video>/<audio>, or "of"/"css")  -> returns time/duration/paused
+     (seek returns after the new frame is ready: no "wait" needed after it)
   {"upload": "C:/data/clip.mp4", "into": "動画ファイル"}  (file field, or the button that opens the picker)
   {"download": "reports/", "click": "CSVをダウンロード"}  (saved under downloads/)  -> returns "file"
   {"table": "金額"}  {"table": null}  -> returns "rows" (lists of cell texts)

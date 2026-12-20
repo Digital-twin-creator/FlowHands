@@ -240,6 +240,9 @@ async def web_run(steps: list[dict], dry_run: bool = False, stop_on_error: bool 
     {"media": "seek"|"play"|"pause"|"rate"|"state", "value": 12.5} | {"upload": "C:/x.mp4", "into": "ファイル"}
     {"download": "folder/", "click": "CSV"} | {"table": "金額"} -> rows | {"dialog": "accept"|"dismiss"}
     {"eval": "() => ..."} only if the user turned it on. Newest full list: steps_help (may have more than this).
+    The same steps for many values -> ONE "repeat" step (never write them out one by one); names can be
+    formatted: "frame_{{i:02d}}.jpg". "media" seek waits
+    until the frame is shown: no "wait" is needed after it.
     Any step may add "expect": {"url_contains"|"title_contains"|"text"|"no_text"|"element"|"no_element": "...",
     or "value": "...", "of": "<field>"}, "timeout" (s), "optional": true."""
     if os.environ.get("AI_HANDS_ONE_STEP") and (len(steps) > 1 or any("repeat" in s for s in steps)):

@@ -38,6 +38,8 @@ def load(side):
 
 L, R = load("left"), load("right")
 PROMPT = R["run"]["prompt"]
+MODEL = {"opus": "Claude Opus", "sonnet": "Claude Sonnet", "haiku": "Claude Haiku"}.get(R["run"]["model"], R["run"]["model"])
+assert R["run"]["model"] == L["run"]["model"], "the two runs must use the same model"
 assert PROMPT == L["run"]["prompt"], "the two runs must use the same prompt"
 
 
@@ -70,7 +72,7 @@ def pane(im, d, x0, S, side, t, title, color):
         d.rounded_rectangle([x0 + 560, 146, x0 + 770, 190], 8, fill=color)
         d.text((x0 + 590, 152), "完了", font=font(28), fill=WHITE)
     i = max(0, bisect.bisect_right(S["ts"], t) - 1)
-    fr = Image.open(src / side / "screen" / S["frames"][i][0]).convert("RGB").resize((760, 475))
+    fr = Image.open(src / side / "screen" / S["frames"][i][0]).convert("RGB").crop((0, 0, 720, 450)).resize((760, 475))
     im.paste(fr, (x0 + 20, 202))
     gx, gy = x0 + 24, 690
     for k, (name, st) in enumerate(S["shots"][:40]):
@@ -84,7 +86,7 @@ def caption_frame(t, speed):
     im = Image.new("RGB", (W, H), (234, 238, 243))
     d = ImageDraw.Draw(im)
     d.rectangle([0, 0, W, 86], fill=NAVY)
-    d.text((24, 12), "依頼（左右とも同じ文・同じ AI：Claude Haiku）", font=font(20, False), fill=GRAY)
+    d.text((24, 12), f"依頼（左右とも同じ文・同じ AI：{MODEL}）", font=font(20, False), fill=GRAY)
     lines = wrap(d, "「" + PROMPT.replace("http://127.0.0.1:8765/", "") + "」", font(22), W - 260)
     for n, ln in enumerate(lines[:2]):
         d.text((24, 38 + n * 24), ln, font=font(22), fill=WHITE)
@@ -110,7 +112,7 @@ def card(lines, secs, items):
 
 items = []
 card([("ai-hands", 80, WHITE), ("同じ依頼を、同じ AI に、2つのやり方でやらせました", 36, WHITE),
-      ("左：1回の呼び出しで1手ずつ（普通のブラウザ操作の形）　右：ai-hands でまとめて実行", 26, GRAY),
+      (f"AI はどちらも {MODEL}。左は ai-hands を「1回の呼び出しで1手まで」に制限、右はそのまま", 26, GRAY),
       ("時間はどちらも実測。映像は合成、ページは架空です", 24, GRAY)], 4.0, items)
 
 # timeline: real seconds -> video seconds. Slow while the right side works, faster afterwards.
@@ -131,7 +133,8 @@ lc, rc = L["run"]["tool_calls"], R["run"]["tool_calls"]
 card([("結果（実測）", 44, WHITE),
       (f"1手ずつ：{L['end']:.0f} 秒・AI の呼び出し {lc} 回", 38, (255, 205, 170)),
       (f"ai-hands：{R['end']:.0f} 秒・AI の呼び出し {rc} 回", 38, (180, 235, 195)),
-      ("違いは道具だけ。AI が考える回数が減るほど速くなります", 26, GRAY)], 5.0, items)
+      ("違いは道具だけ。AI が考える回数が減るほど速くなります", 26, GRAY),
+      ("新しい会話からの測定。作業中の長い会話では、1回考える時間がもっと長くなります", 22, GRAY)], 6.0, items)
 card([("ai-hands", 60, WHITE), ("github.com/Digital-twin-creator/ai-hands", 32, WHITE),
       ("MIT License  ·  Windows  ·  Claude Code / Codex / any MCP client", 22, GRAY)], 3.5, items)
 

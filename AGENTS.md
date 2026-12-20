@@ -56,8 +56,9 @@ Automation Chrome = installed Google Chrome with its own persistent profile (`br
   vision (Haiku). `via`: auto | dom | vlm. `read` returns the text so you rarely need another dump.
 - Other steps: `key`, `scroll`, `hover`, `uncheck`, `tab` ("new"/index), `back`, `reload`, `wait`, `wait_for`.
 - `{"shot": "check/a.png", "of": "プレビュー"}` saves a screenshot (page or element; under shots/).
-  `{"repeat": {"from": 0, "to": 19.5, "step": 0.5}, "as": "t", "steps": [...]}` runs sub-steps per value (`{{t}}`, `{{i}}`):
-  use it instead of writing the same steps many times. `{"media": "seek"|"play"|"pause"|"rate"|"state", "value": 12.5}`
+  `{"repeat": {"from": 0, "to": 19.5, "step": 0.5}, "as": "t", "steps": [...]}` runs sub-steps per value (`{{t}}`, `{{i}}`, formats like `frame_{{i:02d}}.jpg`):
+  use it instead of writing the same steps many times (writing 40 copies makes the agent itself slow).
+  A media seek waits until the frame is ready: do not add "wait" after it. `{"media": "seek"|"play"|"pause"|"rate"|"state", "value": 12.5}`
   controls the first video/audio. `{"upload": "C:/x.mp4", "into": "<file field or picker button>"}`,
   `{"download": "folder/", "click": "<button>"}` (under downloads/), `{"table": "<text>"}` -> rows,
   `{"dialog": "accept"|"dismiss"}` for later confirm/alert/prompt. `{"eval": "() => ..."}` only works if the user

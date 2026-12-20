@@ -11,6 +11,8 @@ The slowness of agent GUI work comes from repeating *look → think → one acti
    No thinking time: the fastest path.
 1. **Read the screen once**: `web_dump(url)` for web, `gui_dump(window)` for apps.
 2. **Write every remaining step**: never call one action per turn. Put `expect` on steps whose result matters.
+   The same steps for many values: use one `repeat` step instead of writing copies (less to write = a faster agent).
+   Add no needless `wait` (a video seek, for example, already waits until it is done).
 3. **Execute in one call**: `web_run(steps)` / `gui_run(steps)`.
 4. **On failure, fix only the rest**: the result has `failed_step` and `context` (the current UI).
    Do not re-read the screen; use that context, fix the remaining steps and run them.
