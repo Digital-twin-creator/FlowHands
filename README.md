@@ -2,12 +2,19 @@
 
 [日本語の説明はこちら (README.ja.md)](README.ja.md)
 
+![Demo: 10 actions on a fictional expense form, first slowed down, then at real speed (0.23 s)](docs/demo.gif)
+
 An MCP server and CLI that lets **Claude Code, Codex (GPT) or any MCP client** operate
 Windows desktop apps and web pages **in batches** instead of one click per model turn.
 
 Agents are slow at GUI work mostly because of the loop *screenshot → think → one click → repeat*.
 ai-hands changes the loop: the agent looks once, writes the whole plan, and the tool executes it in one call,
 checking results along the way. Plans that work can be saved and re-run with no model thinking at all.
+
+| | Usual agent loop | ai-hands |
+|---|---|---|
+| Flow | screenshot → model thinks → 1 action, ×10 | read the screen once → 10 actions in one call |
+| Time for 10 actions | minutes (10 model turns; ≈10–30 s each, rough estimate) | 0.37 s to execute; a saved flow needs no model turn at all |
 
 ## What it looks like (measured on one laptop: Core i5-12450H, Windows 11, 2026-12)
 

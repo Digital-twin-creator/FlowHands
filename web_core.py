@@ -84,7 +84,8 @@ class Browser:
             try:
                 headless = bool(g.CFG.get("web_headless", False))
                 # Headless has no window to size the page by, so give it a real viewport (vision needs pixels).
-                size = {"no_viewport": True} if not headless else {"viewport": {"width": 1366, "height": 900}}
+                vw, vh = g.CFG.get("web_viewport") or (1366, 900)
+                size = {"no_viewport": True} if not headless else {"viewport": {"width": vw, "height": vh}}
                 self.ctx = self.pw.chromium.launch_persistent_context(
                     str(PROFILE_DIR), channel="chrome", headless=headless, accept_downloads=True, **size,
                     args=["--start-maximized", f"--remote-debugging-port={CDP_PORT}",
@@ -93,7 +94,8 @@ class Browser:
                 if "closed" in str(e).lower() or "lock" in str(e).lower():
                     raise GuiError("profile_in_use", "the automation Chrome profile is already open in a Chrome "
                                    "without the shared port (started by an older ai-hands / win_gui). Close that Chrome "
-                                   "window, or restart the app that opened it, then retry.") from None
+                                   "window, or restart the app that opened it, then retry.",
+                                   detail=str(e).splitlines()[0][:300]) from None
                 raise
             self.attached = False
         self._closed = False

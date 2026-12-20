@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="ja">
+<head><meta charset="utf-8"><title>ai-hands デモ：経費精算（架空）</title>
+<style>
+  body { font-family: "Yu Gothic UI", "Meiryo", sans-serif; margin: 0; background: #f4f6f9; color: #1d2733; }
+  header { background: #24476b; color: #fff; padding: 14px 28px; font-size: 20px; }
+  header small { opacity: .75; margin-left: 12px; font-size: 13px; }
+  main { display: grid; grid-template-columns: 1fr 1fr; gap: 22px; padding: 22px 28px; }
+  section { background: #fff; border-radius: 10px; padding: 18px 22px; box-shadow: 0 1px 4px rgba(0,0,0,.08); }
+  h2 { font-size: 16px; margin: 0 0 12px; color: #24476b; }
+  table { border-collapse: collapse; width: 100%; font-size: 14px; }
+  th, td { border-bottom: 1px solid #e3e8ee; padding: 7px 6px; text-align: left; }
+  td.num { text-align: right; font-variant-numeric: tabular-nums; }
+  label { display: block; font-size: 13px; margin: 10px 0 4px; color: #4a5a6a; }
+  input[type=text], select, textarea { width: 100%; box-sizing: border-box; font-size: 15px; padding: 7px 9px;
+    border: 1px solid #c5ced8; border-radius: 6px; }
+  textarea { height: 54px; }
+  .row { display: flex; gap: 12px; align-items: center; margin-top: 12px; }
+  button { font-size: 15px; padding: 9px 20px; border: 0; border-radius: 6px; background: #2f7d4f; color: #fff; cursor: pointer; }
+  canvas { border: 1px dashed #b8c2cc; border-radius: 8px; cursor: pointer; }
+  #status { margin-top: 14px; padding: 12px; border-radius: 8px; background: #eef2f6; min-height: 22px; font-size: 15px; }
+  #status.done { background: #e3f4e8; color: #1f6b3a; font-weight: bold; }
+  #stampnote { font-size: 13px; color: #6b7a89; }
+</style></head>
+<body>
+<header>経費精算フォーム <small>ai-hands デモ用の架空ページ（実在の会社・人物とは関係ありません）</small></header>
+<main>
+  <section>
+    <h2>領収書の一覧</h2>
+    <table role="table" aria-label="領収書の一覧">
+      <thead><tr><th>日付</th><th>支払先</th><th>内容</th><th>金額（円）</th></tr></thead>
+      <tbody>
+        <tr><td>12/02</td><td>架空交通</td><td>電車代</td><td class="num">1,320</td></tr>
+        <tr><td>12/05</td><td>サンプル書店</td><td>技術書</td><td class="num">3,960</td></tr>
+        <tr><td>12/09</td><td>テスト珈琲</td><td>打ち合わせ</td><td class="num">1,100</td></tr>
+        <tr><td>12/14</td><td>架空タクシー</td><td>移動</td><td class="num">2,480</td></tr>
+      </tbody>
+    </table>
+    <h2 style="margin-top:22px">承認スタンプ</h2>
+    <canvas id="stamp" width="420" height="110" aria-hidden="true"></canvas>
+    <div id="stampnote">絵の中の「承認」の丸い印を押してください</div>
+  </section>
+  <section>
+    <h2>申請内容</h2>
+    <label for="name">申請者</label><input id="name" type="text" placeholder="氏名">
+    <label for="dept">部署</label>
+    <select id="dept"><option value="">選択してください</option><option>開発部</option><option>営業部</option><option>総務部</option></select>
+    <label for="total">合計金額（円）</label><input id="total" type="text" placeholder="例：1,000">
+    <label for="pay">精算方法</label>
+    <select id="pay"><option value="">選択してください</option><option>給与と一緒に振込</option><option>現金</option></select>
+    <label for="note">備考</label><textarea id="note"></textarea>
+    <div class="row"><input id="agree" type="checkbox"><label for="agree" style="margin:0">内容に間違いがないことを確認しました</label></div>
+    <div class="row"><button id="submit">申請する</button></div>
+    <div id="status" role="status" aria-live="polite">未申請</div>
+  </section>
+</main>
+<script>
+  const c = document.getElementById('stamp'), x = c.getContext('2d');
+  let stamped = false;
+  function draw() {
+    x.clearRect(0, 0, c.width, c.height);
+    x.fillStyle = '#f7f9fb'; x.fillRect(0, 0, c.width, c.height);
+    // three shapes drawn as pixels only (no DOM element, no text node): vision must find the right one
+    x.strokeStyle = '#7a8a99'; x.lineWidth = 3; x.strokeRect(30, 25, 70, 60);
+    x.beginPath(); x.moveTo(180, 85); x.lineTo(215, 25); x.lineTo(250, 85); x.closePath(); x.stroke();
+    x.beginPath(); x.arc(350, 55, 36, 0, Math.PI * 2);
+    x.fillStyle = stamped ? '#c62828' : '#fff'; x.fill(); x.strokeStyle = '#c62828'; x.lineWidth = 4; x.stroke();
+    x.fillStyle = stamped ? '#fff' : '#c62828'; x.font = 'bold 22px "Yu Gothic UI", Meiryo'; x.textAlign = 'center';
+    x.fillText('承認', 350, 63);
+  }
+  draw();
+  c.addEventListener('click', e => {
+    const r = c.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+    if (Math.hypot(px - 350, py - 55) <= 40) { stamped = true; draw(); document.getElementById('stampnote').textContent = '承認スタンプ：押印済み'; }
+  });
+  document.getElementById('submit').addEventListener('click', () => {
+    const v = id => document.getElementById(id).value.trim();
+    const s = document.getElementById('status');
+    if (!v('name') || !v('dept') || !v('total') || !v('pay') || !document.getElementById('agree').checked) { s.textContent = '未入力の項目があります'; s.className = ''; return; }
+    if (!stamped) { s.textContent = '承認スタンプがまだです'; s.className = ''; return; }
+    s.textContent = `申請完了：${v('name')}／${v('dept')}／${v('total')} 円／${v('pay')}`; s.className = 'done';
+  });
+</script>
+</body></html>
