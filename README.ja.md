@@ -76,7 +76,7 @@ Claude Code・Codex に登録（入っていれば。先に確認する。Codex 
 ### 手で入れる場合
 
 ```powershell
-git clone https://github.com/Digital-twin-creator/FlowHands.git
+git clone https://github.com/naoyuki-labs/FlowHands.git
 cd FlowHands
 py -3.11 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt

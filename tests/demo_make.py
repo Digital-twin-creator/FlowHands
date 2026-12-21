@@ -92,7 +92,7 @@ card([("AI が1手ずつ操作：1回のシミュレーションに数分（目�
       ("FlowHands：保存した手順に値を渡すだけ。操作は約 0.2 秒", 38, WHITE),
       ("過去の動画で何度もシミュレーションする開発・検証に向いています", 24, GRAY)], 4.0)
 card([("FlowHands", 60, WHITE),
-      ("github.com/Digital-twin-creator/FlowHands", 32, WHITE),
+      ("github.com/naoyuki-labs/FlowHands", 32, WHITE),
       ("MIT License  ·  Windows  ·  Claude Code / Codex / any MCP client", 22, GRAY)], 3.5)
 
 lst = work / "list.txt"

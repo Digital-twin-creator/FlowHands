@@ -80,7 +80,7 @@ config), then runs the self check. Later, `.venv\Scripts\python flowhands.py doc
 **By hand**
 
 ```powershell
-git clone https://github.com/Digital-twin-creator/FlowHands.git
+git clone https://github.com/naoyuki-labs/FlowHands.git
 cd FlowHands
 py -3.11 -m venv .venv
 .\.venv\Scripts\python -m pip install -r requirements.txt

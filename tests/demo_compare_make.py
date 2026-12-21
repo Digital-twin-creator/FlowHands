@@ -209,7 +209,7 @@ card([("依頼から完了の返事まで（実測）", 50, WHITE),
       ("新しい会話で各1回測定。長い作業の途中なら、差はさらに開く見込み", 28, GRAY)], 6.5, items)
 if scn:
     scenes(items)
-card([("FlowHands", 80, WHITE), ("github.com/Digital-twin-creator/FlowHands", 40, WHITE),
+card([("FlowHands", 80, WHITE), ("github.com/naoyuki-labs/FlowHands", 40, WHITE),
       ("MIT License  ·  Windows  ·  Claude Code / Codex / any MCP client", 30, GRAY)], 4.0, items)
 
 lst = work / "list.txt"
