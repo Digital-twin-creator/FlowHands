@@ -10,7 +10,7 @@
   {
    "goto": "tests/web_test.html",
    "expect": {
-    "title_contains": "ai-hands 練習ページ"
+    "title_contains": "FlowHands 練習ページ"
    }
   },
   {

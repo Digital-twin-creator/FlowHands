@@ -9,6 +9,7 @@ Locating, in order:  aria ref / css  ->  role+name, label, placeholder, text, ti
 """
 from __future__ import annotations
 
+import contextlib
 import io
 import json
 import re
@@ -52,6 +53,36 @@ def _pw_key(combo: str) -> str:
     return "+".join(parts)
 
 
+@contextlib.contextmanager
+def controller_lock(timeout: float = 30.0):
+    """One agent at a time drives the shared Chrome (Claude and Codex may share it). The OS releases the
+    lock if the holder dies, so a crash never leaves it stuck."""
+    import msvcrt
+    p = g.BASE / "cache" / f"web_{CDP_PORT}.lock"
+    p.parent.mkdir(parents=True, exist_ok=True)
+    f = open(p, "a+b")
+    t0 = time.perf_counter()
+    while True:
+        try:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+            break
+        except OSError:
+            if time.perf_counter() - t0 >= timeout:
+                f.close()
+                raise GuiError("browser_busy", f"another agent has been using the browser for over {timeout:.0f}s "
+                               "(e.g. Claude while Codex runs, or a login wait). Retry when it finishes.") from None
+            time.sleep(0.2)
+    try:
+        yield
+    finally:
+        try:
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_UNLCK, 1)
+        finally:
+            f.close()
+
+
 class Browser:
     """One Chrome window with a persistent profile, reused across calls (keep one per process/thread)."""
 
@@ -76,7 +107,9 @@ class Browser:
         if self.pw is None:
             self.pw = sync_playwright().start()
         try:
-            browser = self.pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}", timeout=2000)
+            # no_defaults: do not let this connection change the shared Chrome's behaviour (dialogs, downloads)
+            browser = self.pw.chromium.connect_over_cdp(f"http://127.0.0.1:{CDP_PORT}", timeout=2000,
+                                                        no_defaults=True)
             self.ctx = browser.contexts[0] if browser.contexts else browser.new_context()
             self.attached = True
         except Exception:
@@ -93,7 +126,7 @@ class Browser:
             except Exception as e:
                 if "closed" in str(e).lower() or "lock" in str(e).lower():
                     raise GuiError("profile_in_use", "the automation Chrome profile is already open in a Chrome "
-                                   "without the shared port (started by an older ai-hands / win_gui). Close that Chrome "
+                                   "without the shared port (started by an older FlowHands / win_gui). Close that Chrome "
                                    "window, or restart the app that opened it, then retry.",
                                    detail=str(e).splitlines()[0][:300]) from None
                 raise
@@ -101,6 +134,10 @@ class Browser:
         self._closed = False
         self.ctx.on("close", lambda *_: setattr(self, "_closed", True))
         self.ctx.on("page", lambda p: setattr(self, "page", p))
+        # Dialogs: only the process that is running steps right now (it holds controller_lock) answers them.
+        # A process that is idle leaves them alone, so it never closes a dialog meant for another agent
+        # (Playwright would otherwise dismiss every dialog it sees when no handler is set).
+        self.ctx.on("dialog", self._on_dialog)
         pages = self.ctx.pages
         self.page = pages[-1] if pages else self.ctx.new_page()
         return self.page
@@ -280,7 +317,7 @@ class Browser:
         if "goto" in st:
             url = st["goto"]
             if "://" not in url and not url.startswith(("about:", "data:")):
-                # A relative file path (e.g. "tests/web_test.html") is resolved from the ai-hands folder
+                # A relative file path (e.g. "tests/web_test.html") is resolved from the FlowHands folder
                 p = Path(url) if Path(url).is_absolute() else g.BASE / url
                 if p.exists():
                     url = p.resolve().as_uri()
@@ -430,7 +467,7 @@ class Browser:
 
     @staticmethod
     def _out_path(value, folder: str, default_name: str) -> Path:
-        """Relative paths go under the ai-hands folder's <folder>/ ; a path ending in / or \\ is a folder."""
+        """Relative paths go under the FlowHands folder's <folder>/ ; a path ending in / or \\ is a folder."""
         if not value:
             p = g.BASE / folder / default_name
         else:
@@ -554,12 +591,37 @@ class Browser:
             raise GuiError("bad_step", "download: say what to click with \"click\" (or role/css/ref)")
         if dry_run:
             return {"ok": True, "action": "download"}
-        with page.expect_download(timeout=float(st.get("timeout", 30)) * 1000) as dl:
+        # Set where Chrome saves, right before the click, through DevTools. This works the same whether this
+        # process started Chrome or attached to one another agent started (Playwright's own download handling
+        # belongs to whichever process connected last, which broke downloads when Claude and Codex shared Chrome).
+        import shutil
+        import tempfile
+        tmp = Path(tempfile.mkdtemp(prefix="flowhands_dl_"))
+        cdp = self.ctx.new_cdp_session(page)
+        state = {}
+        cdp.on("Browser.downloadWillBegin", lambda e: state.update(guid=e["guid"], name=e.get("suggestedFilename")))
+        cdp.on("Browser.downloadProgress", lambda e: state.update(done=e["state"]) if e["state"] != "inProgress" else None)
+        try:
+            cdp.send("Browser.setDownloadBehavior", {"behavior": "allowAndName", "downloadPath": str(tmp),
+                                                     "eventsEnabled": True})
             loc.click(timeout=to * 1000)
-        d = dl.value
-        p = self._out_path(st["download"], "downloads", d.suggested_filename or "download")
-        d.save_as(str(p))
-        return {"ok": True, "action": "download", "file": str(p), "bytes": p.stat().st_size}
+            t_end = time.perf_counter() + float(st.get("timeout", 30))
+            while state.get("done") is None:
+                if time.perf_counter() > t_end:
+                    raise GuiError("download_timeout", "no finished download after the click"
+                                   + (" (it started but did not finish)" if "guid" in state else ""))
+                page.wait_for_timeout(100)
+            if state["done"] != "completed":
+                raise GuiError("download_failed", f"the download ended as {state['done']!r}")
+            p = self._out_path(st["download"], "downloads", state.get("name") or "download")
+            shutil.move(str(tmp / state["guid"]), str(p))
+            return {"ok": True, "action": "download", "file": str(p), "bytes": p.stat().st_size}
+        finally:
+            try:
+                cdp.detach()
+            except Exception:
+                pass
+            shutil.rmtree(tmp, ignore_errors=True)
 
     def _table(self, st, page, to):
         """{"table": <text in/near the table>|null, "role"/"css"} -> rows as lists of cell texts."""
@@ -585,26 +647,27 @@ class Browser:
             raise GuiError("bad_step", f"dialog: use accept, dismiss or default (got {policy!r})")
         self.dialog_policy = None if policy == "default" else (policy, text)
         self.last_dialogs = []
-        if not getattr(self, "_dialog_hooked", False):
-            def on_dialog(d):
-                pol = getattr(self, "dialog_policy", None)
-                if pol is None:
-                    return d.dismiss()   # same as Playwright's default
-                self.last_dialogs.append({"type": d.type, "message": d.message[:300], "answer": pol[0]})
-                d.accept(pol[1] or "") if pol[0] == "accept" else d.dismiss()
-            self.ctx.on("dialog", on_dialog)
-            self._dialog_hooked = True
+
+    def _on_dialog(self, d):
+        if not getattr(self, "_running", False):
+            return                       # another agent (or the user) is in charge of this dialog
+        pol = getattr(self, "dialog_policy", None) or ("dismiss", None)   # default: dismiss, as before
+        try:
+            d.accept(pol[1] or "") if pol[0] == "accept" else d.dismiss()
+            getattr(self, "last_dialogs", []).append({"type": d.type, "message": d.message[:300], "answer": pol[0]})
+        except Exception:
+            pass                         # already answered elsewhere
 
     def _eval(self, st, page, dry_run):
         """{"eval": "<JavaScript expression or function>", "arg": ...}: OFF by default.
-        Turn on/off with `ai_hands.py eval-mode on|off` (config.json web_allow_eval). Read fresh each time."""
+        Turn on/off with `flowhands.py eval-mode on|off` (config.json web_allow_eval). Read fresh each time."""
         try:
             allowed = bool(json.loads(g.CONFIG_FILE.read_text(encoding="utf-8")).get("web_allow_eval"))
         except Exception:
             allowed = False
         if not allowed:
             raise GuiError("eval_disabled", "running page JavaScript is turned off. The user can turn it on with "
-                           "`ai_hands.py eval-mode on` (and off again with `eval-mode off`).")
+                           "`flowhands.py eval-mode on` (and off again with `eval-mode off`).")
         if dry_run:
             return {"ok": True, "action": "eval"}
         v = page.evaluate(st["eval"], st.get("arg"))
@@ -612,12 +675,22 @@ class Browser:
         return {"ok": True, "action": "eval", "value": v if len(s) <= 20000 else s[:20000]}
 
     def run(self, steps: list[dict], dry_run=False, use_cache=True, stop_on_error=True) -> dict:
+        with controller_lock():
+            self._running = True
+            try:
+                return self._run(steps, dry_run, use_cache, stop_on_error)
+            finally:
+                self._running = False
+
+    def _run(self, steps: list[dict], dry_run=False, use_cache=True, stop_on_error=True) -> dict:
         t0 = time.perf_counter()
         report = []
         for i, st in enumerate(steps):
             ts = time.perf_counter()
+            acted = False
             try:
                 r = self.step(st, dry_run, use_cache)
+                acted = not dry_run and any(k in st for k in self.ACTIONS if k not in ("wait", "wait_for", "read", "table", "shot"))
                 if "expect" in st and not dry_run:
                     r["expect"] = self.wait_until(st["expect"], float(st.get("timeout", 5)))
                 r.update(step=i, step_ms=now_ms(ts))
@@ -627,7 +700,10 @@ class Browser:
             except Exception as e:
                 err = e.to_dict() if isinstance(e, GuiError) else {"ok": False, "error": type(e).__name__,
                                                                     "message": str(e).split("\n")[0][:300]}
-                err.update(step=i, step_def=st, step_ms=now_ms(ts))
+                err.update(step=i, step_def=st, step_ms=now_ms(ts), action_done=acted)
+                if acted:
+                    err["status"] = "executed_unverified"
+                    err["note"] = ("the action ran, but the check after it failed. Do NOT repeat the action blindly (it may have taken effect, e.g. a form sent twice): look at the page/window first.")
                 report.append(err)
                 if st.get("optional"):
                     err["optional"] = True
@@ -674,7 +750,7 @@ WEB_STEP_HELP = """Web steps (same style as desktop steps):
   {"table": "金額"}  {"table": null}  -> returns "rows" (lists of cell texts)
   {"dialog": "accept"} {"dialog": "accept", "text": "answer"} {"dialog": "dismiss"}  (applies to later
      alert/confirm/prompt; the default dismisses them)
-  {"eval": "() => document.title"}  OFF by default; the user turns it on with `ai_hands.py eval-mode on`
+  {"eval": "() => document.title"}  OFF by default; the user turns it on with `flowhands.py eval-mode on`
   expect: {"url_contains"} {"title_contains"} {"text"} {"no_text"} {"element", "role"} {"no_element"}
           {"value": "...", "of": "<field>"}
 """

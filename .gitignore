@@ -22,3 +22,8 @@ LOCAL_NOTES.md
 /win_gui.py
 shots/
 downloads/
+
+REVIEW_FOR_AI.md
+
+# Local shims for the old CLI names
+/ai_hands.py

@@ -15,6 +15,12 @@ from PIL import Image, ImageChops, ImageDraw, ImageFont
 
 src, dst = Path(sys.argv[1]), Path(sys.argv[2])
 scn = Path(sys.argv[3]) if len(sys.argv) > 3 else None
+# optional 4th arg: a folder with left/right run.json of the same request on Claude Haiku
+HK = None
+if len(sys.argv) > 4:
+    _h = [json.loads((Path(sys.argv[4]) / s / "run.json").read_text(encoding="utf-8")) for s in ("left", "right")]
+    assert all(r.get("model") == "haiku" and len(r.get("shots", [])) == 40 for r in _h), "Haiku runs incomplete"
+    HK = (_h[0]["seconds"], _h[1]["seconds"])
 W, H, FPS = 1600, 900, 10
 FONT_B = "C:/Windows/Fonts/BIZ-UDGothicB.ttc"
 FONT_R = "C:/Windows/Fonts/BIZ-UDGothicR.ttc"
@@ -96,7 +102,7 @@ def compare_frame(t, speed):
     d.rounded_rectangle([W - 250, 30, W - 24, 84], 10, fill=(70, 100, 130))
     d.text((W - 230, 37), f"×{speed} 早送り", font=font(34), fill=WHITE)
     pane(im, d, 0, L, "left", t, "1回の呼び出しで1手ずつ", ORANGE)
-    pane(im, d, 800, R, "right", t, "ai-hands：まとめて実行", GREEN)
+    pane(im, d, 800, R, "right", t, "FlowHands：まとめて実行", GREEN)
     return im
 
 
@@ -171,7 +177,7 @@ def scenes(items):
 
 
 items = []
-card([("ai-hands", 96, WHITE), ("同じ依頼を、同じ AI に、2つのやり方で", 48, WHITE),
+card([("FlowHands", 96, WHITE), ("同じ依頼を、同じ AI に、2つのやり方で", 48, WHITE),
       (f"AI はどちらも {MODEL}。左は「1回の呼び出しで1手まで」に制限", 34, GRAY),
       ("時間は「依頼してから、完了の返事が来るまで」の実測", 34, GRAY),
       ("映像は合成、ページは架空です", 30, GRAY)], 5.0, items)
@@ -186,7 +192,7 @@ while t < end:
 im = compare_frame(end, SPEED)
 d = ImageDraw.Draw(im)
 left_now = sum(1 for _, st in L["shots"] if st <= end)
-msg = f"ai-hands は完了。このとき左はまだ {left_now} / 40 枚"
+msg = f"FlowHands は完了。このとき左はまだ {left_now} / 40 枚"
 f = font(50)
 w = d.textlength(msg, font=f)
 d.rounded_rectangle([(W - w) / 2 - 36, 400, (W + w) / 2 + 36, 492], 16, fill=NAVY)
@@ -195,14 +201,15 @@ add(items, im, 3.5)
 
 lc, rc = L["run"]["tool_calls"], R["run"]["tool_calls"]
 card([("依頼から完了の返事まで（実測）", 50, WHITE),
-      (f"1手ずつ：{L['end']:.0f} 秒（AI の呼び出し {lc} 回）", 48, (255, 205, 170)),
+      (f"1手ずつ：{L['end']:.0f} 秒（道具の呼び出し {lc} 回）", 48, (255, 205, 170)),
       (f"（左が最後まで終わったのは {L['end']:.0f} 秒後。上の映像はここまで映していません）", 28, GRAY),
-      (f"ai-hands：{R['end']:.0f} 秒（AI の呼び出し {rc} 回）", 48, (180, 235, 195)),
-      ("AI が考える回数が減るほど速くなります", 34, GRAY),
-      ("新しい会話で測定。長い作業の途中なら、差はもっと開きます", 30, GRAY)], 6.0, items)
+      (f"FlowHands：{R['end']:.0f} 秒（道具の呼び出し {rc} 回）", 48, (180, 235, 195)),
+      *([(f"Claude Haiku でも：1手ずつ {HK[0]:.0f} 秒 → FlowHands {HK[1]:.0f} 秒", 34, WHITE)] if HK else []),
+      ("呼び出しが減るほど速くなります（呼ぶたびに AI が考えるため）", 32, GRAY),
+      ("新しい会話で各1回測定。長い作業の途中なら、差はさらに開く見込み", 28, GRAY)], 6.5, items)
 if scn:
     scenes(items)
-card([("ai-hands", 80, WHITE), ("github.com/Digital-twin-creator/ai-hands", 40, WHITE),
+card([("FlowHands", 80, WHITE), ("github.com/Digital-twin-creator/FlowHands", 40, WHITE),
       ("MIT License  ·  Windows  ·  Claude Code / Codex / any MCP client", 30, GRAY)], 4.0, items)
 
 lst = work / "list.txt"

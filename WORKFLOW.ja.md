@@ -48,4 +48,4 @@
 | アプリ：ボタン1手（UIA） | 約 0.04 秒 |
 | 画像で探して押す（Haiku） | 2.2〜4.3 秒（初回のみ。2回目からは覚えた場所で約 0.06 秒） |
 
-詳しい書き方：[AGENTS.md](AGENTS.md)、または `ai_hands.py steps-help`。
+詳しい書き方：[AGENTS.md](AGENTS.md)、または `flowhands.py steps-help`。

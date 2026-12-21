@@ -1,9 +1,9 @@
-# ai-hands — instructions for AI agents (Claude Code, Codex, any MCP client)
+# FlowHands — instructions for AI agents (Claude Code, Codex, any MCP client)
 
 The working procedure (look once → plan all → run once → fix the rest → save) is in WORKFLOW.md. Follow it.
 
-Fast Windows desktop GUI control. Registered as MCP server `ai-hands` (Claude Code) / `ai-hands` (Codex).
-CLI fallback: `<ai-hands folder>\.venv\Scripts\python.exe <ai-hands folder>\ai_hands.py <cmd>`
+Fast Windows desktop GUI control. Registered as MCP server `flowhands` (Claude Code and Codex).
+CLI fallback: `<FlowHands folder>\.venv\Scripts\python.exe <FlowHands folder>\flowhands.py <cmd>`
 (CLI `run`: pass steps as a UTF-8 .json file path. Windows PowerShell 5.1 strips double quotes from inline
 JSON arguments and pipes stdin as ASCII, which breaks Japanese. Inline JSON works from bash.)
 
@@ -13,7 +13,7 @@ Do NOT drive the GUI one action per turn. Per task:
 2. Write the whole plan as ONE `gui_run(steps)` call, with `expect` on the steps that matter.
 3. If it fails, the result has `failed_step`, the error, and `context.elements` (current UI). Fix the plan and
    re-run only the remaining steps. Do not take screenshots unless dump/OCR cannot answer.
-Known flows worth repeating: save the steps JSON next to the task and re-run it with `ai_hands.py run file.json`.
+Known flows worth repeating: save the steps JSON next to the task and re-run it with `flowhands.py run file.json`.
 
 ## Steps
 ```json
@@ -62,7 +62,7 @@ Automation Chrome = installed Google Chrome with its own persistent profile (`br
   controls the first video/audio. `{"upload": "C:/x.mp4", "into": "<file field or picker button>"}`,
   `{"download": "folder/", "click": "<button>"}` (under downloads/), `{"table": "<text>"}` -> rows,
   `{"dialog": "accept"|"dismiss"}` for later confirm/alert/prompt. `{"eval": "() => ..."}` only works if the user
-  turned it on (`ai_hands.py eval-mode on`); never turn it on yourself. Full list: `ai_hands.py steps-help`.
+  turned it on (`flowhands.py eval-mode on`); never turn it on yourself. Full list: `flowhands.py steps-help`.
 - Login: never type passwords (refused). Use
   `{"wait_for_user": "ブラウザでログインしてください", "until": {"url_contains": "/home"}, "timeout": 300}`;
   the login then stays in the profile.
@@ -75,9 +75,11 @@ re-runs with no thinking (10 web steps ≈ 0.4 s). Files: `flows/<name>.json` (p
 
 ## Layers and limits
 - UIA works for most Win32 / WPF / WinUI / UWP apps. Chrome/Electron content trees are large and slow:
-  for web pages use the browser / Playwright tools instead.
+  for web pages use the web steps (web_dump / web_run) instead.
 - OCR (Windows built-in, Japanese) finds words of 2+ characters; isolated single characters are often missed.
-- VLM default: Claude Haiku through the Claude Code CLI (`claude -p`, the user's plan login, no API key).
+- VLM default: Claude Haiku through the Claude Code CLI (`claude -p`, whatever Claude Code is logged in with; no
+  separate API key). It sends a crop of the window/page to that AI. If it returns `vision_off`, the user turned it
+  off (`flowhands.py vision off`): find the target by text, role, ref or css instead; never turn it back on yourself.
   ~2.2-3.5 s per lookup, accurate to ~2 px. Describe the target in words for it ("数字の 7 のボタン",
   "√ の記号のボタン"). A found point is cached (window-relative + image hash) and reused first next time
   (~0.1 s). `config.json`: `vlm_provider` "claude" | "gemini" (needs GEMINI_API_KEY), `claude_model` "haiku".
@@ -90,3 +92,7 @@ re-runs with no thinking (10 web steps ≈ 0.4 s). Files: `flows/<name>.json` (p
 - Before typing into an app that holds the user's documents, confirm with an `expect` (e.g. `title_contains`)
   that the right document/tab is active.
 - `--dry-run` / `dry_run: true` resolves targets without acting.
+- A failed step has `action_done`. `status: "executed_unverified"` = the action RAN but its `expect` failed: do NOT
+  run it again blindly (a form may be sent twice). Dump/read the page first and continue from what you see.
+- Irreversible actions with the user's logged-in accounts (post, buy, pay, delete, send) need the user's OK first.
+- `browser_busy` = another agent is using the shared Chrome right now: wait and retry; do not close its browser.

@@ -1,4 +1,4 @@
-"""ai-hands core: fast Windows GUI operation for AI agents (Claude / GPT / Codex).
+"""FlowHands core: fast Windows GUI operation for AI agents (Claude / GPT / Codex).
 
 Layers, tried in this order for `click`:
   cache -> uia (UI Automation patterns, no mouse) -> ocr (Windows OCR, local, free)
@@ -44,8 +44,11 @@ BASE = Path(__file__).resolve().parent
 
 
 def env(name: str, default=None):
-    """Setting from the environment: AI_HANDS_<name> (older name WIN_GUI_<name> also accepted)."""
-    return os.environ.get("AI_HANDS_" + name) or os.environ.get("WIN_GUI_" + name) or default
+    """Setting from the environment: FLOWHANDS_<name> (older names AI_HANDS_<name>, WIN_GUI_<name> also accepted)."""
+    for prefix in ("FLOWHANDS_", "AI_HANDS_", "WIN_GUI_"):
+        if os.environ.get(prefix + name):
+            return os.environ[prefix + name]
+    return default
 CACHE_FILE = BASE / "cache" / "locators.json"
 LOG_FILE = BASE / "logs" / "actions.jsonl"
 CONFIG_FILE = BASE / "config.json"
@@ -59,6 +62,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "max_nodes": 4000,
     "max_depth": 25,
     "restore_mouse": True,
+    "vision": True,                 # False = never send screen images to an outside AI (layer 4 off)
 }
 
 INTERACTIVE = {
@@ -702,7 +706,7 @@ def ocr_locate(win, text: str) -> tuple[int, int, str] | None:
 def _api_key() -> str | None:
     try:
         import sys
-        # Optional: a folder holding vault.py with get_credential(name) (env AI_HANDS_VAULT_DIR or config vault_dir)
+        # Optional: a folder holding vault.py with get_credential(name) (env FLOWHANDS_VAULT_DIR or config vault_dir)
         for vp in (env("VAULT_DIR"), CFG.get("vault_dir")):
             if vp and os.path.isdir(vp) and vp not in sys.path:
                 sys.path.insert(0, vp)
@@ -725,8 +729,21 @@ def vlm_locate(win, description: str) -> tuple[int, int, dict]:
     return int(ox + x), int(oy + y), meta
 
 
+def config_flag(name: str, default):
+    """A setting read fresh from config.json each time (so on/off switches apply without a restart)."""
+    try:
+        return json.loads(CONFIG_FILE.read_text(encoding="utf-8")).get(name, default)
+    except Exception:
+        return default
+
+
 def vlm_point(img, description: str, what: str = "one application window") -> tuple[float, float, dict]:
-    """Locate an element in a PIL image by description; returns image px. Shared by desktop and web."""
+    """Locate an element in a PIL image by description; returns image px. Shared by desktop and web.
+    This is the only place a screen image leaves the PC (to Claude via `claude -p`, or to Gemini)."""
+    if not config_flag("vision", True):
+        raise GuiError("vision_off", f"not found without vision: {description!r}. Sending screen images to an "
+                       "outside AI is turned off (`flowhands.py vision on` turns it on). Use exact text, a role, "
+                       "or a ref/css from a dump instead.")
     if CFG.get("vlm_provider", "claude") == "claude":
         return _claude_point(img, description, what)
     return _gemini_point(img, description, what)
@@ -1169,6 +1186,7 @@ def run(steps: list[dict], window: str | None = None, dry_run: bool = False,
     for i, st in enumerate(steps):
         ts = time.perf_counter()
         w = st.get("window", cur) if any(k in st for k in ("click", "type", "key", "wait_for", "expect")) else cur
+        acted = False
         try:
             acts = [k for k in ("launch", "click", "type", "key", "wait", "wait_for") if k in st]
             if len(acts) > 1:   # never run one of them silently and drop the others
@@ -1201,6 +1219,7 @@ def run(steps: list[dict], window: str | None = None, dry_run: bool = False,
                 r = {"ok": True, "action": "expect"}
             else:
                 raise GuiError("bad_step", f"unknown step: {st}")
+            acted = bool(acts) and not dry_run
             if "expect" in st and not dry_run:
                 r["expect"] = wait_until(st["expect"], st.get("expect_window", w), st.get("timeout", 3))
             r = {k: v for k, v in r.items() if k not in ("jpeg",)}
@@ -1214,7 +1233,10 @@ def run(steps: list[dict], window: str | None = None, dry_run: bool = False,
                 err = e.to_dict()
             else:
                 err = {"ok": False, "error": type(e).__name__, "message": str(e)}
-            err.update(step=i, step_def=st, step_ms=now_ms(ts))
+            err.update(step=i, step_def=st, step_ms=now_ms(ts), action_done=acted)
+            if acted:
+                err["status"] = "executed_unverified"
+                err["note"] = ("the action ran, but the check after it failed. Do NOT repeat the action blindly (it may have taken effect, e.g. a form sent twice): look at the page/window first.")
             report.append(err)
             if st.get("optional"):
                 err["optional"] = True

@@ -53,7 +53,7 @@ srv = subprocess.Popen([sys.executable, "-m", "http.server", str(http_port), "--
                         "-d", str(ROOT / "tests")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 URL = f"http://127.0.0.1:{http_port}/demo_sim.html"
 profile = tempfile.mkdtemp(prefix="aihands_demo_")
-os.environ.update(AI_HANDS_PROFILE=profile, AI_HANDS_CDP_PORT=CDP)
+os.environ.update(FLOWHANDS_PROFILE=profile, FLOWHANDS_CDP_PORT=CDP)
 import gui_core as g  # noqa: E402
 g.CFG["web_headless"] = True
 g.CFG["web_viewport"] = (1280, 800)

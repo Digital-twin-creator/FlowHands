@@ -2,8 +2,8 @@
 
   python tests/demo_compare.py <out_dir> left|right [model]
 
-left  = ai-hands limited to ONE step per web_run call (AI_HANDS_ONE_STEP=1): like a usual browser tool
-right = ai-hands as shipped (batches, repeat)
+left  = FlowHands limited to ONE step per web_run call (FLOWHANDS_ONE_STEP=1): like a usual browser tool
+right = FlowHands as shipped (batches, repeat)
 Both get the identical PROMPT through `claude -p` (the user's Claude Code login), the same page and video.
 Chrome runs headless with a temporary profile; the page is recorded with the DevTools screencast
 (page content only) and every saved frame's file time is kept, so the demo can show them as they appeared.
@@ -49,10 +49,10 @@ while not (rec_dir / "READY").exists():
     time.sleep(0.05)
 
 cfg = out_dir / "mcp.json"
-env_srv = {"AI_HANDS_CDP_PORT": str(PORT_CDP), "AI_HANDS_PROFILE": profile, "AI_HANDS_WEB_HEADLESS": "1",
+env_srv = {"FLOWHANDS_CDP_PORT": str(PORT_CDP), "FLOWHANDS_PROFILE": profile, "FLOWHANDS_WEB_HEADLESS": "1",
            "PYTHONIOENCODING": "utf-8"}
 if side == "left":
-    env_srv["AI_HANDS_ONE_STEP"] = "1"
+    env_srv["FLOWHANDS_ONE_STEP"] = "1"
 cfg.write_text(json.dumps({"mcpServers": {"aihands": {"command": PY, "args": [str(ROOT / "mcp_server.py")],
                                                      "env": env_srv}}}), encoding="utf-8")
 exe = shutil.which("claude.cmd") or shutil.which("claude")

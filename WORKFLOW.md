@@ -49,4 +49,4 @@ The slowness of agent GUI work comes from repeating *look → think → one acti
 | App: one button (UIA) | ≈0.04 s |
 | Find by vision (Haiku) | 2.2–4.3 s first time; cached ≈0.06 s after |
 
-Step reference: [AGENTS.md](AGENTS.md) or `ai_hands.py steps-help`.
+Step reference: [AGENTS.md](AGENTS.md) or `flowhands.py steps-help`.

@@ -1,7 +1,7 @@
-﻿# ai-hands installer: run install.cmd (double-click) or
+﻿# FlowHands installer: run install.cmd (double-click) or
 #   powershell -ExecutionPolicy Bypass -File install.ps1 [-Yes] [-NoRegister]
 # 1) finds Python 3.10+  2) creates .venv and installs the libraries  3) registers the MCP server with
-# Claude Code and Codex (if they are installed; asks first)  4) runs the self check (ai_hands.py doctor)
+# Claude Code and Codex (if they are installed; asks first)  4) runs the self check (flowhands.py doctor)
 param([switch]$Yes, [switch]$NoRegister)
 $ErrorActionPreference = "Stop"
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
@@ -15,7 +15,7 @@ function Ask($j, $e) {
   return $a -match '^(y|yes|はい)$'
 }
 
-Say "=== ai-hands のインストール ===" "=== Installing ai-hands ==="
+Say "=== FlowHands のインストール ===" "=== Installing FlowHands ==="
 Say "場所: $here" "Folder: $here"
 
 # ---- 1) Python
@@ -57,8 +57,8 @@ if (-not $NoRegister) {
     $list = (& claude mcp list 2>$null) -join "`n"
     if ($list -match [regex]::Escape($server)) {
       Say "Claude Code：登録済み" "Claude Code: already registered"
-    } elseif (Ask "Claude Code に ai-hands を登録しますか？" "Register ai-hands with Claude Code?") {
-      & claude mcp add -s user ai-hands -- $vpy $server
+    } elseif (Ask "Claude Code に FlowHands を登録しますか？" "Register FlowHands with Claude Code?") {
+      & claude mcp add -s user flowhands -- $vpy $server
       Say "Claude Code：登録しました（Claude Code を起動し直すと使えます）" "Claude Code: registered (restart Claude Code to use it)"
     }
   } else { Say "Claude Code は見つかりませんでした（登録は飛ばします）" "Claude Code not found (skipped)" }
@@ -68,11 +68,11 @@ if (-not $NoRegister) {
     $cur = if (Test-Path $toml) { Get-Content $toml -Raw -Encoding UTF8 } else { "" }
     if ($cur -and $cur.Replace('\\', '\').ToLower().Contains($server.ToLower())) {
       Say "Codex：登録済み" "Codex: already registered"
-    } elseif ($cur -match '\[mcp_servers\.ai_hands\]') {
-      Say "Codex：[mcp_servers.ai_hands] が別の場所を指しています。config.toml を確かめてください。" "Codex: [mcp_servers.ai_hands] points elsewhere; check config.toml."
-    } elseif (Ask "Codex に ai-hands を登録しますか？（config.toml に追記、元は控えを残す）" "Register ai-hands with Codex? (appends to config.toml, keeps a backup)") {
+    } elseif ($cur -match '\[mcp_servers\.flowhands\]') {
+      Say "Codex：[mcp_servers.flowhands] が別の場所を指しています。config.toml を確かめてください。" "Codex: [mcp_servers.flowhands] points elsewhere; check config.toml."
+    } elseif (Ask "Codex に FlowHands を登録しますか？（config.toml に追記、元は控えを残す）" "Register FlowHands with Codex? (appends to config.toml, keeps a backup)") {
       if (Test-Path $toml) { Copy-Item $toml "$toml.bak-$(Get-Date -Format yyyyMMddHHmmss)" }
-      $block = "`n[mcp_servers.ai_hands]`ncommand = '$vpy'`nargs = ['$server']`nstartup_timeout_sec = 30`n"
+      $block = "`n[mcp_servers.flowhands]`ncommand = '$vpy'`nargs = ['$server']`nstartup_timeout_sec = 30`n"
       [IO.File]::AppendAllText($toml, $block, (New-Object Text.UTF8Encoding $false))
       Say "Codex：登録しました（Codex を完全に終了して起動し直すと使えます）" "Codex: registered (quit Codex fully and start it again)"
     }
@@ -81,7 +81,7 @@ if (-not $NoRegister) {
 
 # ---- 4) self check
 Write-Host ""
-& $vpy (Join-Path $here "ai_hands.py") doctor
+& $vpy (Join-Path $here "flowhands.py") doctor
 $ok = $LASTEXITCODE -eq 0
 Write-Host ""
 Say "AI に進め方を教えるには、WORKFLOW.ja.md の内容を CLAUDE.md（Claude Code）や AGENTS.md（Codex）に書いておきます。" "To teach your agent the way of working, point its CLAUDE.md / AGENTS.md at WORKFLOW.md."

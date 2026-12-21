@@ -81,7 +81,7 @@ def slow_caption(ts, runs):
             "開始時刻を入力 → 移動 → 再生 → 停止 → 反映を確認（同期済み）→ 記録を読む")
 
 
-card([("ai-hands", 76, WHITE),
+card([("FlowHands", 76, WHITE),
       ("動画を取り込み → 計測 → 別のアニメーションへリアルタイム反映", 32, WHITE),
       ("保存した手順を、開始時刻だけ変えて 3 回くり返します（映像は合成、画面は架空）", 22, GRAY)], 3.0)
 clip("real", real_caption, tail=2.5)
@@ -89,10 +89,10 @@ card([("1回分を、ゆっくりもう一度", 44, WHITE),
       ("The same flow, slowed down so it can be followed", 22, GRAY)], 2.2)
 clip("slow", slow_caption, tail=1.5)
 card([("AI が1手ずつ操作：1回のシミュレーションに数分（目安）", 32, GRAY),
-      ("ai-hands：保存した手順に値を渡すだけ。操作は約 0.2 秒", 38, WHITE),
+      ("FlowHands：保存した手順に値を渡すだけ。操作は約 0.2 秒", 38, WHITE),
       ("過去の動画で何度もシミュレーションする開発・検証に向いています", 24, GRAY)], 4.0)
-card([("ai-hands", 60, WHITE),
-      ("github.com/Digital-twin-creator/ai-hands", 32, WHITE),
+card([("FlowHands", 60, WHITE),
+      ("github.com/Digital-twin-creator/FlowHands", 32, WHITE),
       ("MIT License  ·  Windows  ·  Claude Code / Codex / any MCP client", 22, GRAY)], 3.5)
 
 lst = work / "list.txt"

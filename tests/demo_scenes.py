@@ -26,7 +26,7 @@ U = f"http://127.0.0.1:{HTTP}/"
 srv = subprocess.Popen([sys.executable, "-m", "http.server", str(HTTP), "--bind", "127.0.0.1", "-d", str(ROOT / "tests")],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 profile = tempfile.mkdtemp(prefix="aihands_scn_")
-os.environ.update(AI_HANDS_PROFILE=profile, AI_HANDS_CDP_PORT=CDP, AI_HANDS_WEB_HEADLESS="1")
+os.environ.update(FLOWHANDS_PROFILE=profile, FLOWHANDS_CDP_PORT=CDP, FLOWHANDS_WEB_HEADLESS="1")
 import gui_core as g  # noqa: E402
 g.CFG["web_viewport"] = (1280, 800)
 import web_core  # noqa: E402

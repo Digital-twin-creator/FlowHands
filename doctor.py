@@ -1,4 +1,4 @@
-"""ai-hands self check: `python ai_hands.py doctor` (also run at the end of install.ps1).
+"""FlowHands self check: `python flowhands.py doctor` (also run at the end of install.ps1).
 
 Checks each part on its own and says in plain words what to fix. Exit code 0 = everything needed works.
 """
@@ -83,6 +83,8 @@ def checks() -> list[dict]:
         add("config", False, True, f"config.json: {e}",
             t("config.json の書き方が壊れている。直すか消す（消すと既定に戻る）",
               "config.json is not valid JSON: fix or delete it (defaults are used)"))
+    add("vision", True, False,
+        t("画像を外の AI に見せる：", "screen images to an outside AI: ") + (t("オン（標準。見つからない時だけ、画面の切り抜きを送る）", "on (default; crops sent only when other layers fail)") if cfg.get("vision", True) else t("オフ", "off")))
     add("eval_mode", True, False,
         t("ページ内のプログラム：", "page JavaScript (eval): ") + (t("オン", "ON") if cfg.get("web_allow_eval") else t("オフ（標準）", "off (default)")))
     return res
@@ -110,7 +112,7 @@ def main(ascii_: bool = False) -> int:
     reg = registrations()
     bad = [r for r in res if r["required"] and not r["ok"]]
     warn = [r for r in res if not r["required"] and not r["ok"]]
-    print(t("ai-hands の自己診断", "ai-hands self check"), f"({BASE})")
+    print(t("FlowHands の自己診断", "FlowHands self check"), f"({BASE})")
     for r in res:
         mark = "OK " if r["ok"] else ("NG " if r["required"] else "-- ")
         print(f"  {mark} {r['check']:<24} {r['detail']}")

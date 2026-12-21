@@ -1,5 +1,5 @@
 """Two processes, one automation Chrome: `owner` launches and holds it, `attach` connects and runs steps.
-Run with AI_HANDS_PROFILE / AI_HANDS_CDP_PORT pointing to a throwaway profile for testing."""
+Run with FLOWHANDS_PROFILE / FLOWHANDS_CDP_PORT pointing to a throwaway profile for testing."""
 import json
 import sys
 import time
