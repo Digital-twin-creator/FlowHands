@@ -18,11 +18,12 @@ checking results along the way. Plans that work can be saved and re-run with no 
 | Same: Claude Haiku | 107 s, 91 calls | **30 s**, 6 calls |
 
 Task: capture 40 frames of a practice-page video every 0.5 s and save them. Same prompt, fresh session, same model
-(one run each, one PC). "One action per tool call" is FlowHands itself limited to one step per call, not another
+(one run each, 2026-12-21). PC: laptop, Core i5-12450H, 32 GB RAM, Windows 11 Home; Google Chrome 159; Python 3.11.
+In this comparison most of the time is the model thinking (on Anthropic's servers), so the PC matters little. "One action per tool call" is FlowHands itself limited to one step per call, not another
 vendor's tool. The gap comes mainly from the number of tool calls (the model thinks before each), so it grows with
 slower models; mid-way through a long session the one-step side should be slower still (not measured).
 
-## What it looks like (measured on one laptop: Core i5-12450H, Windows 11, 2026-12)
+## Raw operation speed (same laptop: Core i5-12450H, 32 GB RAM, Windows 11, 2026-12)
 
 | Task | Time |
 |---|---|

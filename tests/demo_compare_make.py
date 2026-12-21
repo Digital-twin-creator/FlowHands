@@ -180,7 +180,7 @@ items = []
 card([("FlowHands", 96, WHITE), ("同じ依頼を、同じ AI に、2つのやり方で", 48, WHITE),
       (f"AI はどちらも {MODEL}。左は「1回の呼び出しで1手まで」に制限", 34, GRAY),
       ("時間は「依頼してから、完了の返事が来るまで」の実測", 34, GRAY),
-      ("映像は合成、ページは架空です", 30, GRAY)], 5.0, items)
+      ("測定：ノート PC（Core i5-12450H・メモリ 32GB・Windows 11）  映像は合成、ページは架空です", 30, GRAY)], 5.0, items)
 
 # timeline: one constant speed (no hidden speed change); stop when the right side has finished.
 SPEED = 2
