@@ -58,7 +58,7 @@ AI が考える時間は含みません。保存した手順を使えば、そ�
 
 ## 必要なもの
 
-- Windows 10/11、Python 3.11 以上
+- Windows 10/11、Python 3.10 以上（3.11 で確認）
 - Google Chrome（Web を操作する場合）
 - 任意：ログイン済みの Claude Code（画像の層に使う）、または Gemini の API キー
 
@@ -104,6 +104,18 @@ Claude Code：`claude mcp remove flowhands -s user`／Codex：`config.toml` の 
 全体の指示（`~/.claude/CLAUDE.md`、`~/.codex/AGENTS.md`）に、次のような1行を足します。
 > 画面操作の作業は `C:\path\to\FlowHands\WORKFLOW.ja.md` に従い、`FlowHands` の MCP ツールを使う。
 
+## MCP ツール
+
+| ツール | すること |
+|---|---|
+| `gui_windows`、`gui_dump` | 窓の一覧／窓の中の部品の一覧 |
+| `gui_run` | Windows アプリの手順をまとめて1回で実行 |
+| `gui_click`、`gui_type`、`gui_key` | 1手だけの操作（ふだんは `gui_run` を使う） |
+| `gui_ocr`、`gui_screenshot` | 窓の文字を読む／画像を撮る（最後の手段） |
+| `web_dump`、`web_run`、`web_close` | ページの中身を読む／Web の手順をまとめて実行／ブラウザを閉じる |
+| `steps_help` | 使える手順の種類と書き方の一覧（最新） |
+| `flow_list`、`flow_run`、`flow_save` | 保存した手順の一覧・実行・保存 |
+
 ## 使い方の例
 
 ```json
@@ -133,6 +145,7 @@ Windows PowerShell 5.1 では、手順は UTF-8 のファイルで渡してく�
  "vlm_provider": "claude", "claude_model": "haiku",
  "vlm_model": "gemini-3.5-flash-lite", "vault_dir": null, "web_headless": false, "vision": true}
 ```
+- `config.json` を書き換えると、次の呼び出しから効く（MCP サーバーがファイルの変更に気づいて読み直す。再起動は不要）
 - `allowed_windows`：書くと、それ以外の窓は操作しない
 - `vision`：画像の層を使うか（標準はオン）。`python flowhands.py vision off`／`vision on` で切り替える
 - `vlm_provider`：`claude`（標準）か `gemini`（未テスト）。Gemini のキーは環境変数 `GEMINI_API_KEY`、または
@@ -151,7 +164,8 @@ Windows PowerShell 5.1 では、手順は UTF-8 のファイルで渡してく�
 - 問題を見つけたときの連絡先：[SECURITY.md](SECURITY.md)
 
 **しくみ**
-- パスワード欄には入力しない。ログインは本人が行う（`wait_for_user`）
+- パスワード欄には入力しない。手順で欄を指定したときも、指定せずに今カーソルがある欄に打つときも断る
+  （`type` と、文字を入れたり貼り付けたりするキー操作が対象）。ログインは本人が行う（`wait_for_user`）
 - マウスを画面の四隅に動かすと止まる（Windows アプリの操作）。Web の操作を止めるときは、自動操作用の Chrome を閉じる。
   押した後はマウスを元の位置に戻す
 - 操作の後の確認（`expect`）が失敗したときは「操作はしたが確認できない」（`executed_unverified`）と返す。

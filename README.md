@@ -61,7 +61,7 @@ The model's own thinking time is not included; that is what saved flows remove.
 
 ## Requirements
 
-- Windows 10/11, Python 3.11+
+- Windows 10/11, Python 3.10+ (tested on 3.11)
 - Google Chrome (for web steps)
 - Optional: [Claude Code](https://code.claude.com) CLI logged in (for the vision layer), or a Gemini API key
 
@@ -118,6 +118,7 @@ Add a line like this to your global agent instructions (`~/.claude/CLAUDE.md`, `
 | `gui_click`, `gui_type`, `gui_key` | single actions (prefer `gui_run`) |
 | `gui_ocr`, `gui_screenshot` | read text / image of a window (last resort) |
 | `web_dump`, `web_run`, `web_close` | accessibility snapshot of a page; run web steps; close the browser |
+| `steps_help` | the current list of step types and their options |
 | `flow_list`, `flow_run`, `flow_save` | saved, parameterized flows |
 
 ## Example
@@ -149,6 +150,7 @@ From Windows PowerShell 5.1, pass steps as a UTF-8 file (it strips quotes from i
  "vlm_provider": "claude", "claude_model": "haiku",
  "vlm_model": "gemini-3.5-flash-lite", "vault_dir": null, "web_headless": false, "vision": true}
 ```
+- Changes to `config.json` apply on the next call; no restart is needed (the MCP server reloads when the file changes).
 - `allowed_windows`: if set, desktop steps refuse other windows.
 - `vision`: use the vision layer (default on). Switch with `python flowhands.py vision off` / `vision on`.
 - `vlm_provider`: `claude` (default, via `claude -p`) or `gemini` (untested so far; key from `GEMINI_API_KEY`, or from a
@@ -167,7 +169,8 @@ From Windows PowerShell 5.1, pass steps as a UTF-8 file (it strips quotes from i
 - Reporting problems: [SECURITY.md](SECURITY.md)
 
 **Mechanisms**
-- Password fields are refused. Logins are done by the user (`wait_for_user`).
+- Typing into a password field is refused, whether the field is named in the step or is just the focused one
+  (this covers `type` and key steps that would enter characters or paste). Logins are done by the user (`wait_for_user`).
 - Moving the mouse to a screen corner aborts desktop steps (pyautogui failsafe); to stop web steps, close the
   automation Chrome. The mouse is restored after clicks.
 - If the check after an action (`expect`) fails, the step reports `executed_unverified`; agents are told not to

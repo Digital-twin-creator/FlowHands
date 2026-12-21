@@ -60,6 +60,10 @@ def _stamp() -> dict[str, int]:
             out[m] = (_BASE / f"{m}.py").stat().st_mtime_ns
         except OSError:
             pass
+    try:
+        out["config.json"] = (_BASE / "config.json").stat().st_mtime_ns   # settings apply without a restart
+    except OSError:
+        pass
     return out
 
 

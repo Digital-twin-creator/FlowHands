@@ -171,7 +171,7 @@ def list_windows() -> list[dict]:
 
 
 def _check_allowed(w) -> None:
-    allowed = CFG.get("allowed_windows") or []
+    allowed = config_flag("allowed_windows", CFG.get("allowed_windows")) or []   # fresh: edits apply at once
     if not allowed:
         return
     title, exe = (w.Name or "").lower(), exe_name(w.ProcessId)
@@ -207,14 +207,15 @@ def find_window(spec: str | None, timeout: float = 0):
     """spec: title substring | 're:<regex>' | 'exe:notepad.exe' | 'pid:123' | None (= foreground)."""
     w = _cached_window(spec)
     if w is not None:
+        _check_allowed(w)               # a remembered window is checked every time too
         return w
     deadline = time.perf_counter() + timeout
     while True:
         w = _find_window_once(spec)
-        if w is not None and spec and w.NativeWindowHandle:
-            _win_cache[spec] = (w.NativeWindowHandle, _window_text(w.NativeWindowHandle))
         if w is not None:
-            _check_allowed(w)
+            _check_allowed(w)           # check first, so a refused window is never remembered
+            if spec and w.NativeWindowHandle:
+                _win_cache[spec] = (w.NativeWindowHandle, _window_text(w.NativeWindowHandle))
             return w
         if time.perf_counter() >= deadline:
             titles = [x["title"] for x in list_windows()][:15]
@@ -1058,6 +1059,8 @@ def type_text(text: str, window: str | None = None, into: str | None = None, rol
                 target.SetFocus()
             except Exception:
                 pass
+        if target is None and _focused_is_password():
+            raise GuiError("password_field", "refusing to type into a password field; the user must enter it")
         if replace and target is not None:
             pyautogui.hotkey("ctrl", "a")
         if method == "keys" and text.isascii():
@@ -1079,6 +1082,30 @@ def type_text(text: str, window: str | None = None, into: str | None = None, rol
     return res
 
 
+def _focused_is_password() -> bool:
+    try:
+        c = auto.GetFocusedControl()
+        return bool(c and c.IsPassword)
+    except Exception:
+        return False
+
+
+def _keys_make_text(keys: str) -> bool:
+    """True if a key sequence would put characters into a field (a printable key, or paste)."""
+    for combo in keys.lower().split():
+        parts = [k.strip() for k in combo.split("+") if k.strip()]
+        mods = {"ctrl", "control", "alt", "win", "meta", "cmd", "super"}
+        if len(parts) == 1 and len(parts[0]) == 1:
+            return True
+        if len(parts) == 2 and parts[0] == "shift" and len(parts[1]) == 1:
+            return True
+        if parts in (["ctrl", "v"], ["control", "v"], ["shift", "insert"]):
+            return True
+        if not (set(parts[:-1]) & mods) and len(parts) > 1 and len(parts[-1]) == 1 and "shift" in parts:
+            return True
+    return False
+
+
 def press(keys: str, window: str | None = None, dry_run: bool = False) -> dict:
     """keys: 'ctrl+s', 'enter', 'alt+f4', 'tab tab enter' (space = sequence)."""
     t0 = time.perf_counter()
@@ -1087,6 +1114,8 @@ def press(keys: str, window: str | None = None, dry_run: bool = False) -> dict:
         return {"ok": True, "action": "key", "keys": keys, "how": "dry_run"}
     if win is not None:
         activate(win)
+    if _keys_make_text(keys) and _focused_is_password():
+        raise GuiError("password_field", "refusing to type into a password field; the user must enter it")
     for combo in keys.split():
         parts = [k.strip().lower() for k in combo.split("+") if k.strip()]
         parts = ["win" if k in ("meta", "cmd", "super") else k for k in parts]
@@ -1208,7 +1237,7 @@ def run(steps: list[dict], window: str | None = None, dry_run: bool = False,
                               st.get("path"), st.get("enter", False), st.get("replace", True),
                               st.get("method", "auto"), dry_run)
             elif "key" in st:
-                r = press(st["key"], st.get("window"), dry_run)
+                r = press(st["key"], w, dry_run)
             elif "wait" in st:
                 time.sleep(float(st["wait"]))
                 r = {"ok": True, "action": "wait"}

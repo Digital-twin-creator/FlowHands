@@ -83,6 +83,21 @@ def controller_lock(timeout: float = 30.0):
             f.close()
 
 
+_FOCUSED_PW_JS = ("() => { const e = document.activeElement; return !!e && document.hasFocus() && "
+                  "((e.type||'').toLowerCase()==='password' || (e.autocomplete||'').includes('password')) }")
+
+
+def _focused_is_password(page) -> bool:
+    """Is the focused field (in any frame, cross-origin ones included) a password field?"""
+    for f in page.frames:
+        try:
+            if f.evaluate(_FOCUSED_PW_JS):
+                return True
+        except Exception:
+            pass
+    return False
+
+
 class Browser:
     """One Chrome window with a persistent profile, reused across calls (keep one per process/thread)."""
 
@@ -379,6 +394,8 @@ class Browser:
             if loc is not None and loc.evaluate(
                     "e => (e.type||'').toLowerCase()==='password' || (e.autocomplete||'').includes('password')"):
                 raise GuiError("password_field", "refusing to type into a password field; the user must enter it")
+            if loc is None and _focused_is_password(page):
+                raise GuiError("password_field", "refusing to type into a password field; the user must enter it")
             text = st["type"]
             if not dry_run:
                 if loc is None:
@@ -391,6 +408,8 @@ class Browser:
                     (loc.press("Enter") if loc is not None else page.keyboard.press("Enter"))
             return {"ok": True, "action": "type", "chars": len(text), "enter": bool(st.get("enter"))}
         if "key" in st:
+            if g._keys_make_text(st["key"]) and _focused_is_password(page):
+                raise GuiError("password_field", "refusing to type into a password field; the user must enter it")
             if not dry_run:
                 for combo in st["key"].split():
                     page.keyboard.press(_pw_key(combo))
