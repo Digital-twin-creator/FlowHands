@@ -49,7 +49,7 @@ The model's own thinking time is not included; that is what saved flows remove.
   3. Windows built-in OCR (free, local)
   4. vision: one stateless call to a small model with a cropped window (or page) image.
      Default: **Claude Haiku through the Claude Code CLI (`claude -p`)**: no separate API key; it uses whatever
-     Claude Code is logged in with (a subscription's usage, or API billing if logged in with a key). Gemini is optional.
+     Claude Code is logged in with (a subscription's usage, or API billing if logged in with a key). Gemini is optional (not yet tested by the author).
      `python flowhands.py vision off` turns it off (no image leaves the PC; unfound targets fail instead).
 - **Web** uses your installed Google Chrome with a dedicated persistent profile. You log in by hand once
   (`wait_for_user` step); the login stays. Several clients (Claude, Codex, CLI) share one automation Chrome.
@@ -151,7 +151,7 @@ From Windows PowerShell 5.1, pass steps as a UTF-8 file (it strips quotes from i
 ```
 - `allowed_windows`: if set, desktop steps refuse other windows.
 - `vision`: use the vision layer (default on). Switch with `python flowhands.py vision off` / `vision on`.
-- `vlm_provider`: `claude` (default, via `claude -p`) or `gemini` (key from `GEMINI_API_KEY`, or from a
+- `vlm_provider`: `claude` (default, via `claude -p`) or `gemini` (untested so far; key from `GEMINI_API_KEY`, or from a
   `vault.py` exposing `get_credential("gemini")` in `vault_dir` / env `FLOWHANDS_VAULT_DIR`).
 - `web_allow_eval`: lets web batches run page JavaScript (`eval` step). **Off by default**; switch it with
   `python flowhands.py eval-mode on` / `eval-mode off`. Screenshots go to `shots/`, downloads to `downloads/`.

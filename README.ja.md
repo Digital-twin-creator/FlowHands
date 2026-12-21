@@ -46,7 +46,7 @@ AI が考える時間は含みません。保存した手順を使えば、そ�
   2. UI Automation（マウスを動かさず直接押す。日本語は IME を通さず直接入れる）
   3. Windows 標準の OCR（無料・PC の中だけ）
   4. 画像：窓（Web はページ）の切り抜きを軽いモデルに1回だけ見せる。標準は **Claude Code の `claude -p` 経由の Haiku** で、
-     別の API キーは要らない（Claude Code にログインしている方法の利用枠を使う。プランでログインしていればプランの枠）。Gemini も選べる。
+     別の API キーは要らない（Claude Code にログインしている方法の利用枠を使う。プランでログインしていればプランの枠）。Gemini も選べる（Gemini を使う方法は、作者の環境ではまだ試していません）。
      `python flowhands.py vision off` で止められる（そのときは画像を外に送らず、見つからなければ止まる）
 - **Web** は、インストール済みの Google Chrome を専用プロフィールで使う。ログインは最初の1回だけ手で行い
   （`wait_for_user`）、状態は残る。Claude・Codex・コマンドで同じ Chrome を共有できる
@@ -135,7 +135,7 @@ Windows PowerShell 5.1 では、手順は UTF-8 のファイルで渡してく�
 ```
 - `allowed_windows`：書くと、それ以外の窓は操作しない
 - `vision`：画像の層を使うか（標準はオン）。`python flowhands.py vision off`／`vision on` で切り替える
-- `vlm_provider`：`claude`（標準）か `gemini`。Gemini のキーは環境変数 `GEMINI_API_KEY`、または
+- `vlm_provider`：`claude`（標準）か `gemini`（未テスト）。Gemini のキーは環境変数 `GEMINI_API_KEY`、または
   `get_credential("gemini")` を持つ `vault.py` のフォルダ（`vault_dir`／環境変数 `FLOWHANDS_VAULT_DIR`）から読む
 - `web_allow_eval`：ページの中で好きなプログラム（`eval`）を動かしてよいか。**標準はオフ**。
   `python flowhands.py eval-mode on`／`eval-mode off` で切り替える。撮った画像は `shots/`、ダウンロードは `downloads/` に入る
